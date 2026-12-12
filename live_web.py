@@ -10,6 +10,13 @@ import threading
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# Dispatch before the sample changes directory or opens the MJPEG server.
+if __name__ == "__main__" and "--listen" in sys.argv:
+    from listening import main
+    sys.argv.remove("--listen")
+    main()
+    raise SystemExit(0)
+
 SAMPLE_DIR = "/app/pydev_demo/02_detection_sample/02_ultralytics_yolo11"
 os.chdir(SAMPLE_DIR)
 sys.path.insert(0, SAMPLE_DIR)
