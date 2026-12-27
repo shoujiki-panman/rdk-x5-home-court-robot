@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>おうち裁判</title>
+<meta name="description" content="AIの弁護人コン太と、声で言い合う裁判ごっこ。娯楽作品です。判決に法的な効力はありません。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="おうち裁判">
+<meta property="og:title" content="おうち裁判｜AIの弁護人と声で言い合う">
+<meta property="og:description" content="AIは話す。決めるのはコード。娯楽作品です。判決に法的な効力はありません。">
+<meta property="og:url" content="https://ouchi-court.panman.workers.dev/">
+<meta property="og:image" content="https://ouchi-court.panman.workers.dev/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="おうち裁判｜AIの弁護人と声で言い合う">
+<meta name="twitter:description" content="AIは話す。決めるのはコード。娯楽作品です。判決に法的な効力はありません。">
+<meta name="twitter:image" content="https://ouchi-court.panman.workers.dev/img/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&amp;family=Zen+Maru+Gothic:wght@700;900&amp;display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0710; --pink: #ff2d8a; --purple: #8b3dff; --ink: #fff; --muted: #c9b6d8; --gold: #ffd23f; --box: rgba(10, 5, 18, .9); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; overflow-x: hidden; }
+  .display { font-family: "Dela Gothic One", "Hiragino Sans", sans-serif; letter-spacing: .04em; }
+  main { max-width: 900px; margin: 0 auto; padding: 12px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  h1 { margin: 6px 0; font-size: 1.8rem; transform: skewX(-8deg); text-shadow: 3px 3px 0 var(--pink); }
+
+  /* 円形の法廷 */
+  #stage { position: relative; height: 470px; border-radius: 18px; overflow: hidden; margin: 10px 0; background: #000; isolation: isolate; }
+  #bg { position: absolute; inset: -12%; background: url(img/stage.jpg) center/cover; filter: brightness(.55) saturate(1.3); animation: sweep 24s ease-in-out infinite alternate; z-index: -2; }
+  @keyframes sweep { from { transform: rotate(-3deg) scale(1.05); } to { transform: rotate(3deg) scale(1.12) translateX(-2%); } }
+  #stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.75)); z-index: -1; }
+  #stage.shake { animation: shake .45s; }
+  @keyframes shake { 20%{transform:translate(-12px,5px)} 40%{transform:translate(10px,-6px)} 60%{transform:translate(-8px,3px)} 80%{transform:translate(6px,-2px)} }
+
+  /* 話している人（大きく） */
+  #hero { position: absolute; left: 50%; bottom: 36px; width: min(300px, 68%); height: min(300px, 66%); transform: translateX(-50%); transition: opacity .25s, transform .35s; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+  #hero img { width: 100%; height: 100%; object-fit: contain; }
+  #hero.swap { opacity: 0; transform: translateX(-30%) scale(.9); }
+  /* キャラの動き：ふだんは息をする／話すと声の大きさで伸び縮み（--amp）／登場・異議・判決の動き */
+  #hero img { transform-origin: 50% 100%; animation: breathe 3.2s ease-in-out infinite; transform: translateY(calc(var(--amp, 0) * -5px)) scaleY(calc(1 + var(--amp, 0) * .025)); transition: transform .12s ease-out; }
+  @keyframes breathe { 50% { translate: 0 -3px; } }
+  #hero.enter-left { animation: enterL .45s cubic-bezier(.2,1.4,.4,1); }
+  #hero.enter-right { animation: enterR .45s cubic-bezier(.2,1.4,.4,1); }
+  #hero.enter-zoom { animation: enterZ .5s cubic-bezier(.2,1.4,.4,1); }
+  #hero.enter-spin { animation: enterS .6s cubic-bezier(.2,1.2,.4,1); }
+  @keyframes enterL { from { translate: -60% 0; opacity: 0; } }
+  @keyframes enterR { from { translate: 60% 0; opacity: 0; } }
+  @keyframes enterZ { from { scale: .3; opacity: 0; } }
+  @keyframes enterS { from { rotate: -20deg; scale: .6; opacity: 0; } }
+  #hero.lunge { animation: lunge .55s ease-out; }
+  @keyframes lunge { 30% { scale: 1.1; translate: 0 -6px; } 60% { scale: 1.04; } }
+  #hero.slam img { animation: slam .5s ease-in; }
+  @keyframes slam { 30% { rotate: -5deg; } 55% { rotate: 3deg; scale: 1.03; } 100% { rotate: 0; } }
+  #speed { position: absolute; inset: -20%; z-index: 1; pointer-events: none; opacity: 0;
+    background: repeating-conic-gradient(from 0deg at 50% 55%, rgba(255,255,255,.18) 0deg 2deg, transparent 2deg 9deg); }
+  #speed.on { animation: speed .7s ease-out; }
+  @keyframes speed { 0% { opacity: .95; rotate: 0deg; } 100% { opacity: 0; rotate: 12deg; } }
+
+  .seat.jiggle { animation: jiggle .5s; }
+  @keyframes jiggle { 25% { translate: 0 -6px; rotate: -6deg; } 60% { translate: 0 2px; rotate: 5deg; } }
+
+  /* せりふ */
+  #nameplate { position: absolute; left: 14px; bottom: 120px; background: var(--pink); color: #fff; padding: 4px 16px; transform: skewX(-12deg); font-size: 1rem; z-index: 3; }
+  #box { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 108px; background: var(--box); border: 2px solid var(--pink); border-left: 8px solid var(--pink); padding: 12px 16px; font-size: 1.08rem; line-height: 1.6; overflow-y: auto; z-index: 3; }
+
+  /* 飛びかう発言（論破タイムふう） */
+  .fly { position: absolute; right: -60%; white-space: nowrap; font-size: 1.6rem; color: #fff; text-shadow: 2px 2px 0 #000, 0 0 12px var(--purple); transform: skewX(-12deg); animation: fly 9s linear forwards; cursor: crosshair; z-index: 2; }
+  .fly b { color: var(--gold); text-shadow: 2px 2px 0 #000, 0 0 14px var(--gold); }
+  @keyframes fly { to { right: 110%; } }
+  .fly.hit { animation: shatter .6s forwards; }
+  @keyframes shatter { 0% { filter: none; } 30% { transform: skewX(-12deg) scale(1.3); color: var(--pink); } 100% { transform: skewX(-12deg) scale(1.6) rotate(8deg); opacity: 0; filter: blur(6px); } }
+
+  /* 論破！ そこ、ヘン！ */
+  #shout { position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(0); font-size: 4.6rem; color: #fff; padding: 6px 32px; background: linear-gradient(90deg, var(--pink), var(--purple)); transform-origin: center; text-shadow: 4px 4px 0 #000; white-space: nowrap; z-index: 6; pointer-events: none; clip-path: polygon(3% 0, 100% 8%, 97% 100%, 0 90%); }
+  #shout.on { animation: shout 1.3s forwards; }
+  @keyframes shout { 0%{transform:translate(-50%,-50%) scale(3) rotate(-10deg); opacity:0} 15%{transform:translate(-50%,-50%) scale(1) rotate(-6deg); opacity:1} 80%{opacity:1} 100%{transform:translate(-50%,-50%) scale(1.05) rotate(-6deg); opacity:0} }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 7; }
+  #flash.on { animation: flash .35s; }
+  @keyframes flash { 0%{opacity:.85} 100%{opacity:0} }
+
+  /* 投票タイム（スロット） */
+  #vote { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.78); z-index: 5; }
+  #vote.on { display: grid; }
+  #vote h2 { margin: 0 0 12px; font-size: 2.2rem; text-align: center; text-shadow: 3px 3px 0 var(--pink); }
+  .reels { display: flex; gap: 10px; justify-content: center; }
+  .reel { width: 150px; height: 110px; border: 3px solid var(--gold); border-radius: 10px; background: #160a22; overflow: hidden; text-align: center; padding-top: 8px; }
+  .reel small { display: block; color: var(--muted); font-size: .72rem; }
+  .reel .val { font-size: 1.35rem; margin-top: 8px; }
+  .reel .why { font-size: .68rem; color: var(--muted); padding: 2px 6px; }
+  .reel.spin .val { animation: spin .12s steps(2) infinite; }
+  @keyframes spin { 0% { transform: translateY(-40%); opacity: .3; } 100% { transform: translateY(40%); opacity: .3; } }
+  /* ドパガキ要素：ヒートメーター・点数・観客のリアクション・称号 */
+  /* 天秤ゲージ：どちらの言い分が優勢か */
+  #balance { position: absolute; left: 12px; right: 12px; top: 8px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+  #balance span { font-size: .85rem; padding: 2px 8px; background: rgba(0,0,0,.6); border: 1px solid var(--pink); white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
+  #balD { border-color: #3fa9ff !important; }
+  #balTrack { position: relative; flex: 1; height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--pink), #2a1838 50%, #3fa9ff); overflow: visible; }
+  #balMark { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 1.4rem; transition: left .6s cubic-bezier(.2,1.4,.4,1); filter: drop-shadow(0 0 6px #fff); }
+  #balFill { display: none; }
+  #balance.chance #balTrack { animation: pulse .4s infinite alternate; box-shadow: 0 0 18px var(--gold); }
+  @keyframes pulse { to { transform: scale(1.02); } }
+  #score { position: absolute; right: 14px; top: 40px; z-index: 4; font-size: 1.1rem; text-shadow: 2px 2px 0 #000; }
+  #combo { color: var(--gold); }
+  .pop { position: absolute; z-index: 6; font-size: 1.6rem; color: var(--gold); text-shadow: 2px 2px 0 #000; animation: pop 1.2s forwards; pointer-events: none; }
+  @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 20% { transform: scale(1.3); opacity: 1; } 100% { transform: translateY(-80px) scale(1); opacity: 0; } }
+  .emoji { position: absolute; bottom: 120px; font-size: 2rem; z-index: 4; animation: rise 2.2s ease-out forwards; pointer-events: none; }
+  @keyframes rise { to { transform: translateY(-260px) rotate(20deg); opacity: 0; } }
+  #title { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.8); z-index: 9; text-align: center; }
+  #title.on { display: grid; }
+  #title .badge { font-size: 2.6rem; padding: 14px 30px; border: 5px solid var(--gold); background: radial-gradient(circle, #3a1650, #12061c); text-shadow: 3px 3px 0 var(--pink); animation: slamIn .5s forwards; }
+  /* FEVER（ゲージ満タン） */
+  #stage.fever #bg { filter: brightness(.8) saturate(2) hue-rotate(-30deg); animation: sweep 3s ease-in-out infinite alternate; }
+  #stage.fever { box-shadow: 0 0 0 4px var(--pink), 0 0 40px var(--pink); animation: feverPulse .45s infinite alternate; }
+  @keyframes feverPulse { to { box-shadow: 0 0 0 4px var(--gold), 0 0 60px var(--gold); } }
+  #feverClock { position: absolute; left: 14px; top: 40px; z-index: 4; font-size: 1.3rem; color: var(--gold); text-shadow: 2px 2px 0 #000; }
+  /* いまの状況（段取りの進み具合） */
+  #steps { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
+  #steps span { font-size: .78rem; padding: 4px 10px; background: #1d1028; color: var(--muted); transform: skewX(-10deg); }
+  #steps span.done { background: #3a1f4d; color: #fff; }
+  #steps span.now { background: var(--pink); color: #fff; box-shadow: 0 0 12px var(--pink); }
+  #paused { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.7); z-index: 9; font-size: 2.6rem; text-shadow: 3px 3px 0 var(--pink); }
+  #paused.on { display: grid; }
+  /* 点数の大きい表示 */
+  .bigScore { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; z-index: 8; pointer-events: none; animation: bigScore 2.2s forwards; text-shadow: 3px 3px 0 #000; }
+  .bigScore div:first-child { font-size: 1.6rem; color: #fff; }
+  .bigScore .plus { font-size: 3rem; color: var(--gold); }
+  .bigScore .total { font-size: 1.1rem; color: var(--pink); background: rgba(0,0,0,.6); padding: 2px 10px; display: inline-block; }
+  @keyframes bigScore { 0% { transform: translateX(-50%) scale(.3); opacity: 0; } 12% { transform: translateX(-50%) scale(1.15); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(-50%) translateY(-40px); opacity: 0; } }
+  #score { font-size: 1.5rem !important; }
+  #score.bump { animation: bump .5s; }
+  @keyframes bump { 40% { transform: scale(1.4); color: var(--gold); } }
+  /* 証拠品を大きく見せる */
+  .evBig { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%) rotate(-3deg); width: 260px; background: #160a22; border: 4px solid var(--gold); z-index: 8; text-align: center; font-size: .9rem; animation: stamp .4s forwards; box-shadow: 0 0 30px var(--gold); }
+  .evBig img { width: 100%; display: block; }
+  /* 段の掲示 */
+  #banner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 2rem; color: #fff; background: linear-gradient(90deg, transparent, var(--purple) 20%, var(--pink) 80%, transparent); padding: 10px; transform: scaleY(0); z-index: 6; pointer-events: none; text-shadow: 3px 3px 0 #000; }
+  #banner.on { animation: banner 2.4s forwards; }
+  @keyframes banner { 0% { transform: scaleY(0); } 10% { transform: scaleY(1); } 85% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+  button.glow { animation: glow .6s infinite alternate; }
+  @keyframes glow { to { box-shadow: 0 0 22px var(--gold), 4px 4px 0 #000; } }
+  /* 後ろを流れる観客のテロップ */
+  .tel { position: absolute; left: -30%; white-space: nowrap; font-size: 1.3rem; color: rgba(255,255,255,.28); transform: skewX(-12deg); animation: tel 6s linear forwards; z-index: 1; pointer-events: none; }
+  @keyframes tel { to { left: 110%; } }
+  #resume { display: none; }
+  /* 罰ゲームのルーレット */
+  #roulette { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.82); z-index: 5; text-align: center; }
+  #roulette.on { display: grid; }
+  #roulette h2 { margin: 0 0 6px; font-size: 1.8rem; color: var(--gold); text-shadow: 3px 3px 0 var(--pink); }
+  #rWho { color: var(--muted); margin-bottom: 10px; }
+  #rItem { font-size: 1.7rem; padding: 18px 26px; border: 4px solid var(--gold); background: #160a22; min-width: 280px; max-width: 90vw; }
+  #rItem.done { border-color: var(--pink); box-shadow: 0 0 28px var(--pink); }
+  #count { font-size: 5rem; color: #fff; text-shadow: 4px 4px 0 var(--pink); margin-top: 10px; min-height: 1.2em; }
+  /* 閉廷の紙吹雪 */
+  .confetti { position: absolute; top: -20px; width: 10px; height: 16px; z-index: 8; animation: fall 2.6s linear forwards; }
+  @keyframes fall { to { transform: translateY(520px) rotate(720deg); opacity: .2; } }
+  #shout.gold { background: linear-gradient(90deg, var(--gold), var(--pink)); color: #1a0b22; text-shadow: 3px 3px 0 #fff; }
+  #stamp { position: absolute; left: 50%; top: 42%; transform: translate(-50%,-50%) scale(3); opacity: 0; font-size: 5rem; color: var(--pink); border: 8px solid var(--pink); padding: 0 24px; background: rgba(0,0,0,.85); z-index: 6; pointer-events: none; }
+  #stamp.on { animation: stamp .45s forwards; }
+  @keyframes stamp { to { transform: translate(-50%,-50%) scale(1) rotate(-8deg); opacity: 1; } }
+  /* カードや絵は中央寄せの translate を持たないので、別の「ドン」を使う（stamp を使うと左上にずれた 10/16） */
+  @keyframes slamIn { from { transform: scale(1.8) rotate(-4deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  #stamp { white-space: nowrap; }
+
+  #names input { font: inherit; padding: 10px 12px; border: 2px solid var(--pink); background: #160a22; color: #fff; width: 13em; transform: skewX(-8deg); }
+  #names #nameD { border-color: #3fa9ff; }
+  #names span { font-size: 1.2rem; color: var(--gold); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 13px 22px; border: 0; cursor: pointer; color: #fff; background: var(--pink); transform: skewX(-10deg); box-shadow: 4px 4px 0 #000; }
+  button > span { display: inline-block; transform: skewX(10deg); }
+  button:disabled { opacity: .3; cursor: default; }
+  button.sub { background: #2a1838; }
+  button.big { font-size: 1.25rem; padding: 16px 30px; background: linear-gradient(90deg, var(--pink), var(--purple)); }
+  /* 罰ゲームの絵 */
+  #rImg img { width: 220px; max-width: 70vw; margin-top: 10px; border: 4px solid var(--pink); box-shadow: 0 0 24px var(--pink); animation: slamIn .4s forwards; }
+  /* コーチ・ポン子の一言 */
+  #coach { position: absolute; right: 10px; bottom: 132px; max-width: 46%; display: flex; gap: 8px; align-items: center; background: rgba(20,8,30,.92); border: 2px solid var(--pink); padding: 6px 10px; z-index: 5; font-size: .85rem; opacity: 0; pointer-events: none; }
+  #coach img { width: 48px; height: 48px; object-fit: contain; }
+  #coach b { display: block; color: var(--pink); font-size: .75rem; }
+  #coach.on { animation: coach 7s forwards; }
+  @keyframes coach { 0% { opacity: 0; transform: translateY(20px); } 6% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; } }
+  /* 結果カード */
+  #result { position: absolute; inset: 0; display: none; place-items: center; padding: 12px 0; background: rgba(0,0,0,.85); z-index: 10; }
+  #result.on { display: grid; }
+  #result .card { width: min(440px, 92%); background: linear-gradient(160deg, #2a0f3d, #12061c); border: 4px solid var(--gold); padding: 14px 18px; text-align: center; box-shadow: 0 0 40px var(--pink); animation: slamIn .45s forwards; max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; }
+  #result .rt { font-size: 2.6rem; color: var(--gold); text-shadow: 3px 3px 0 var(--pink); }
+  #result .rs { font-size: 1.4rem; margin: 2px 0 8px; }
+  #result .rq, #result .rp { font-size: .82rem; color: var(--muted); margin: 6px 0; }
+  #result .rb { background: rgba(255,255,255,.06); padding: 8px; margin: 8px 0; font-size: .95rem; }
+  #result .rb b, #result .rc b { display: block; color: var(--pink); font-size: .72rem; }
+  #result .rc { display: flex; gap: 8px; align-items: center; text-align: left; font-size: .85rem; margin: 6px 0; }
+  #result .rc img { width: 44px; height: 44px; object-fit: contain; }
+  /* ── 見た目の整理（10/16） ── */
+  header { display: flex; align-items: baseline; gap: 12px; }
+  header .sub { color: var(--muted); font-size: .85rem; }
+  #steps span { font-size: .72rem; padding: 3px 8px; }
+  /* 舞台は中身がはみ出してもスクロールさせない（お題えらびで舞台ごとずれた 10/16） */
+  #stage { overflow: clip; }
+  /* タイトル画面 */
+  #intro { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; background: radial-gradient(ellipse at center, rgba(40,8,60,.78), rgba(0,0,0,.96)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #intro.hide { display: none; }
+  /* 考える時間の数字（残り5秒だけ） */
+  #paceCount { position: absolute; left: 50%; top: 34%; z-index: 6; transform: translate(-50%, -50%); font-size: clamp(90px, 22vw, 190px); line-height: 1; color: #fff; -webkit-text-stroke: 10px #cf2b20; paint-order: stroke fill; pointer-events: none; }
+  #stage[data-cue=hurry] #paceCount { animation: paceTick .3s ease-out; }
+  @keyframes paceTick { from { scale: 1.35; } }
+  /* ロボット版：画面の絵を隠し、顔の控えだけを映す */
+  #robotPanel { position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: #0b0913; text-align: center; }
+  #robotPanel[hidden] { display: none; }
+  #robotPanel canvas { width: min(320px, 80%); border: 10px solid #efe9dc; border-radius: 22px; background: #000; }
+  #robotPanel p { margin: 0; font-weight: 700; font-size: 1.05rem; }
+  #robotPanel small { max-width: 34em; color: #bdb6cc; }
+  /* 画面の助手も、ロボと同じ合図で動く */
+  #stage[data-cue=hint] #courtPartner { animation: botLean .8s; }
+  #stage[data-cue=hurry] #courtPartner { animation: botTap .3s; }
+  #stage:is([data-cue=order], [data-cue=verdict], [data-cue=round]) #courtPartner { animation: botSlam .5s; }
+  #stage[data-cue=dance] #courtPartner { animation: botTap .3s 3; }
+  @keyframes botLean { 40% { scale: 1.18; translate: 0 4px; } }
+  @keyframes botTap { 50% { translate: 0 7px; } }
+  @keyframes botSlam { 35% { translate: 0 -12px; rotate: -10deg; } 55% { translate: 0 9px; rotate: 0deg; } }
+  @media (prefers-reduced-motion: reduce) { #paceCount, #courtPartner { animation: none !important; } }
+  /* お題えらび（舞台の上に重ねる） */
+  #topics { position: absolute; inset: 0; z-index: 9; display: none; overflow-y: auto; padding: 18px; background: rgba(8,3,14,.94); margin: 0; }
+  #topics .pick { font-family: "Dela Gothic One", sans-serif; font-size: 1.3rem; color: var(--gold); margin-bottom: 8px; }
+  #topics .topic { transform: none; box-shadow: none; border: 2px solid #3a2050; background: #170a24; padding: 10px 14px; }
+  #topics .topic > span { transform: none; }
+  #topics .topic.chosen { border-color: var(--gold); background: #2c1240; box-shadow: 0 0 16px rgba(255,210,63,.4); }
+  #topics .sides { position: sticky; bottom: 0; background: rgba(8,3,14,.94); padding: 10px 0 2px; }
+  #topics .side { flex: 1; font-size: 1.1rem; }
+  /* 操作ボタン：大きい3つと、小さい補助 */
+  .controls.main { margin-top: 12px; }
+  .controls.main button { flex: 1; min-width: 7em; font-size: 1.15rem; padding: 14px 10px; }
+  button.alt { background: #3a1f9a; }
+  button.gold { background: var(--gold); color: #2b1d10; }
+  .controls.small { margin-top: 8px; gap: 6px; }
+  button.mini { transform: none; box-shadow: none; background: transparent; border: 1px solid #3a2a48; color: var(--muted); font-size: .8rem; padding: 6px 12px; border-radius: 999px; }
+  button.mini > span { transform: none; }
+  #voiceRow:not([hidden]), #robotRow:not([hidden]) { display: block; margin: 10px auto 0; text-align: center; color: #fff; font-size: 14px; }
+  #voiceRow select { font: inherit; padding: 4px 8px; border-radius: 8px; }
+  button.mini:not(:disabled):hover { color: #fff; border-color: var(--pink); }
+  #status { font-size: .8rem; }
+  /* ひとりのときは天秤と別の点数を出さない（上の点数バーにまとめる） */
+  body.solo #balance, body.solo #score { display: none; }
+  body.solo #feverClock { left: auto; right: 14px; top: 12px; font-size: 1rem; }
+  /* ひとりで挑戦の点数 */
+  #soloScore { display: none; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 4; gap: 10px; align-items: baseline; background: rgba(0,0,0,.7); padding: 4px 14px; border: 2px solid var(--gold); }
+  #soloScore .me { color: var(--pink); font-size: 1.4rem; }
+  #soloScore .rival { color: #3fa9ff; font-size: 1.4rem; }
+  #soloScore .vs { color: #fff; }
+  #soloScore small { color: var(--muted); font-size: .7rem; margin-left: 6px; font-family: system-ui; }
+  /* ひとりで挑戦のお題カード */
+  #topicCard { display: none; margin: 6px 0 10px; padding: 8px 12px; background: #1a0c26; border-left: 6px solid var(--gold); font-size: .9rem; }
+  #topicCard b { font-size: 1.1rem; color: var(--gold); }
+  #topicCard p { margin: 4px 0; font-size: .9rem; }
+  #topicCard .pc { display: flex; gap: 12px; flex-wrap: wrap; font-size: .85rem; }
+  #topicCard small { color: var(--muted); }
+  #topicCard a { color: var(--gold); }
+  /* ひとりで挑戦のお題えらび */
+  #topics .pick { margin-bottom: 6px; color: var(--gold); }
+  #topics .topic { display: block; width: 100%; text-align: left; margin: 6px 0; }
+  #topics .topic b { display: block; font-size: 1.05rem; }
+  #topics .topic small { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  #topics .topic.chosen { background: #4a1d5f; box-shadow: 0 0 0 2px var(--gold), 4px 4px 0 #000; }
+  #topics .sides { display: flex; gap: 8px; }
+  #status { color: var(--muted); margin: 8px 0; min-height: 1.4em; font-size: .9rem; }
+  #evidence { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .ev { width: 96px; border: 2px solid var(--gold); overflow: hidden; background: #160a22; font-size: .7rem; text-align: center; }
+  .ev img { width: 100%; height: 72px; object-fit: cover; display: block; }
+  #cam { display: none; margin: 8px 0; }
+  #cam video { width: 100%; max-width: 320px; border: 2px solid var(--gold); }
+  details { margin-top: 14px; color: var(--muted); font-size: .85rem; }
+  /* UX P0/P1 (2026-11-19) */
+  #topics .side { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  #topics .side > span { white-space: nowrap; }
+  #topics .pickRow .pick { white-space: nowrap; font-size: 1.1rem; }
+  #topicList { padding-bottom: 76px; }
+  footer { color: var(--muted); opacity: .6; font-size: .68rem; margin-top: 12px; line-height: 1.4; }
+  #pass { display: none; }
+  @media (max-width: 560px) {
+    #banner { font-size: 1.25rem; }
+    #stage { height: 430px; } #hero { width: 200px; height: 200px; }
+    #shout { font-size: 2.8rem; } #stamp { font-size: 3.2rem; } .reel { width: 100px; } .fly { font-size: 1.2rem; }
+  }
+  /* PCで1画面に収める：舞台の高さを画面に合わせる（10/16「PCだとスクロールが必要」） */
+  main { padding-top: 6px; padding-bottom: 12px; }
+  h1 { margin: 2px 0; font-size: 1.5rem; }
+  #stage { height: clamp(340px, calc(100dvh - 290px), 560px); margin: 6px 0; }
+  body.solo #stage, body.versus #stage { height: clamp(340px, calc(100dvh - 320px), 560px); }
+  .controls.main { margin-top: 6px; }
+  .controls.main button { padding: 11px 10px; }
+  .controls.small { margin-top: 6px; }
+  #topicCard { margin: 4px 0; padding: 6px 12px; }
+  #topicCard summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #topicCard summary::-webkit-details-marker { display: none; }
+  #topicCard summary b { font-size: 1rem; }
+  #topics .pickRow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  #topics .pickRow .pick { margin: 0; }
+  #result .rbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+  #shareX { background: #000; border: 2px solid #fff; }
+  /* 異変ルーレット：画面が乱れる */
+  #stage.glitch { animation: glitch .18s steps(2) infinite; }
+  @keyframes glitch { 0% { filter: hue-rotate(0deg); transform: translate(0); } 50% { filter: hue-rotate(140deg) saturate(2); transform: translate(-4px, 2px) skewX(-2deg); } 100% { filter: hue-rotate(260deg) invert(.15); transform: translate(3px, -2px); } }
+  /* バッジ（何度も遊びたくなる集めもの） */
+  #badgeShelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 30em; }
+  #badgeShelf .b { width: 30px; height: 30px; display: grid; place-items: center; font-size: 1.1rem; background: rgba(255,255,255,.08); border-radius: 50%; }
+  #badgeShelf .b.off { filter: grayscale(1); opacity: .35; }
+  #badgeShelf .next { width: 100%; font-size: .78rem; color: var(--gold); margin-top: 2px; }
+  #result .nb { background: linear-gradient(90deg, rgba(255,210,63,.25), rgba(255,79,163,.25)); padding: 6px; margin: 6px 0; font-size: .9rem; animation: slamIn .5s; }
+  /* タイトル画面を舞台の高さに収める */
+  #badgeShelf .b { width: 24px; height: 24px; font-size: .9rem; }
+  /* ── 論破タイム（法廷バトル風） ── */
+  body.solo #ronpa, body.solo #objection { display: none; }
+  .fly.mine { cursor: default; opacity: .55; font-size: 1.2rem; }
+  #stage.debate::before { content: ""; position: absolute; inset: -50%; z-index: 1; pointer-events: none; background: repeating-conic-gradient(from 0deg, rgba(255,79,163,.16) 0 8deg, transparent 8deg 16deg); animation: raySpin 14s linear infinite; }
+  #stage.debate #bg { filter: hue-rotate(-30deg) saturate(1.4) brightness(.55); }
+  @keyframes raySpin { to { transform: rotate(360deg); } }
+  .nsd { position: absolute; z-index: 7; left: 100%; white-space: nowrap; font-size: clamp(1.3rem, 3.4vw, 2.1rem); color: #fff; -webkit-text-stroke: 1px #000; text-shadow: 3px 3px 0 #000; transform: perspective(600px) rotateY(-18deg) skewX(-10deg); animation: nsdR 8s linear infinite; }
+  .nsd.from-left { left: auto; right: 100%; transform: perspective(600px) rotateY(18deg) skewX(-10deg); animation-name: nsdL; }
+  @keyframes nsdR { to { translate: calc(-100vw - 100%) 0; } }
+  @keyframes nsdL { to { translate: calc(100vw + 100%) 0; } }
+  .nsd small { display: block; font-size: .8rem; color: var(--pink); -webkit-text-stroke: 0; }
+  .nsd .wp { color: #ffd23f; cursor: crosshair; text-shadow: 3px 3px 0 #000, 0 0 16px #ffd23f; padding: 0 2px; border-bottom: 3px solid #ffd23f; }
+  .nsd .wp:hover { background: rgba(255,210,63,.2); }
+  .nsd.deflect { animation-play-state: paused; filter: hue-rotate(180deg); }
+  .nsd.hit { animation: shatter .6s forwards; }
+  #kotodama { position: absolute; left: 50%; bottom: 126px; transform: translateX(-50%); z-index: 8; display: none; gap: 6px; }
+  #kotodama.on { display: flex; }
+  #kotodama .kd { transform: skewX(-10deg); box-shadow: 3px 3px 0 #000; background: #1d0f2c; border: 2px solid #6a4a8a; padding: 6px 12px; text-align: left; max-width: 15em; }
+  #kotodama .kd b { display: block; font-size: .95rem; color: #fff; }
+  #kotodama .kd small { display: block; font-size: .68rem; color: var(--muted); white-space: normal; }
+  #kotodama .kd.sel { border-color: #ffd23f; background: #3a2050; box-shadow: 0 0 14px #ffd23f, 3px 3px 0 #000; }
+  #kotodama .kd.sel b::before { content: "▶ "; color: #ffd23f; }
+  #cutin { position: absolute; left: -10%; right: -10%; top: 30%; height: 26%; z-index: 9; display: none; place-items: center; pointer-events: none; background: repeating-linear-gradient(-60deg, var(--pink) 0 22px, #c2186b 22px 44px); transform: rotate(-8deg); box-shadow: 0 0 0 6px #fff, 0 0 0 12px #000; }
+  #cutin span { font-size: clamp(2.2rem, 7vw, 4.4rem); color: #fff; -webkit-text-stroke: 2px #000; text-shadow: 5px 5px 0 #000; }
+  #cutin.on { display: grid; animation: cutin .9s cubic-bezier(.2,1.3,.4,1) forwards; }
+  @keyframes cutin { 0% { transform: rotate(-8deg) translateX(-120%); } 25% { transform: rotate(-8deg) translateX(0); } 80% { transform: rotate(-8deg) translateX(0); opacity: 1; } 100% { transform: rotate(-8deg) translateX(120%); opacity: 0; } }
+  #glass { position: absolute; inset: 0; z-index: 9; display: none; pointer-events: none; place-items: center; }
+  #glass.on { display: grid; }
+  #glass i { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,180,220,.7)); animation: shard 1.2s cubic-bezier(.2,.6,.4,1) forwards; }
+  @keyframes shard { 0% { transform: none; opacity: 1; } 15% { transform: none; opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.6); opacity: 0; } }
+  #glass b { position: relative; font-size: clamp(3rem, 11vw, 7rem); color: var(--pink); -webkit-text-stroke: 3px #fff; text-shadow: 6px 6px 0 #000; animation: slamIn .4s .15s both; }
+  #hintCards { display: flex; gap: 6px; flex-wrap: wrap; align-items: stretch; margin-top: 4px; }
+  #hintCards .lbl { font-size: .72rem; color: var(--gold); align-self: center; }
+  #hintCards .hc { font-size: .72rem; color: var(--muted); background: #1d0f2c; border: 1px solid #6a4a8a; padding: 3px 8px; transform: skewX(-8deg); max-width: 16em; }
+  #hintCards .hc b { color: #fff; margin-right: 4px; }
+  /* 証拠カードは押せる：hover で枠がピンク、選択中はピンクの枠＋▶（論破タイムのあいだ） */
+  #hintCards button.hc { font: inherit; font-size: .72rem; line-height: 1.4; text-align: left; cursor: pointer; box-shadow: none; }
+  #hintCards button.hc:hover, #hintCards button.hc.sel { border-color: var(--pink); }
+  #hintCards button.hc.sel b::before { content: "▶ "; color: var(--pink); }
+  #hintCards button.hc.nudge { animation: hcNudge .3s; }
+  @keyframes hcNudge { 25% { transform: skewX(-8deg) translateX(-3px); } 75% { transform: skewX(-8deg) translateX(3px); } }
+  /* デモ動画用（?debug の __court.showShare） */
+  #sharePreview { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(11,7,16,.85); }
+  #sharePreview img { width: min(900px, 86%); border: 4px solid var(--pink); animation: slamIn .45s; }
+  /* 論破とそこ、ヘンの違いが分かりにくい（10/16）→ ひとりで挑戦は発言の黄色い所をタップ。ふたり対戦の議論中だけ合図を出せる */
+  #ronpa { display: none !important; }
+  body:not(.versus) #objection { display: none !important; }
+  #badgeShelf .hist { width: 100%; font-size: .75rem; color: var(--muted); text-align: left; max-height: 7em; overflow-y: auto; }
+  #badgeShelf .hist summary { cursor: pointer; color: #fff; text-align: center; }
+  #turnBtn { display: none !important; }
+  /* カメラの証拠品は、ふたりで対戦のときだけ（ひとりはAIのヒントカードがある 10/16） */
+  body:not(.versus) #evidenceBtn { display: none !important; }
+  #result .rt { font-size: 3rem; }
+  #result .rf { background: rgba(63,169,255,.18); padding: 6px; margin: 6px 0; }
+  #result .rbtns button { flex: 1; min-width: 9em; }
+  #result .more { text-align: left; margin-top: 8px; font-size: .85rem; }
+  #result .more summary { cursor: pointer; color: var(--muted); text-align: center; }
+  #result #resultClose { margin-top: 8px; }
+  #intro .challenge { background: #3fa9ff; color: #001; padding: 6px 14px; transform: skewX(-8deg); font-size: .95rem; }
+  /* 判決のハンコ：箱ではなく、縁取りの太い文字＋ピンクの集中線（10/16「判決のデザインがダサい」） */
+  #stamp { border: 0; background: none; padding: 0 10px; color: #fff; font-size: clamp(3.4rem, 10vw, 6.4rem); -webkit-text-stroke: 3px #000; text-shadow: 6px 6px 0 var(--pink), 12px 12px 0 #000; letter-spacing: .02em; }
+  #stamp::before { content: ""; position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; transform: translate(-50%,-50%); z-index: -1; border-radius: 50%; background: radial-gradient(circle, rgba(255,79,163,.85) 0 18%, transparent 19%), repeating-conic-gradient(rgba(255,79,163,.55) 0 6deg, transparent 6deg 14deg); -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%); mask: radial-gradient(circle, #000 35%, transparent 70%); }
+  /* 投票タイム：スロットの見た目 */
+  #vote h2 { font-size: 2.6rem; color: #fff; -webkit-text-stroke: 2px #000; text-shadow: 4px 4px 0 var(--pink); transform: skewX(-8deg); }
+  .reel { border: 4px solid #000; outline: 3px solid var(--gold); border-radius: 6px; background: linear-gradient(#2a0f3d, #12061c); box-shadow: 0 0 18px rgba(255,210,63,.35); }
+  .reel .val { color: #fff; -webkit-text-stroke: 1px #000; text-shadow: 2px 2px 0 var(--pink); }
+  /* ── 引き算（10/21「もっと洗練させて無駄を削ぎ落とす」）：消すだけ。色・形は上のまま ── */
+  #steps { display: none; }
+  #score { display: none !important; }
+  #objection { display: none !important; }
+  /* 大きいボタンの列は、再開するが出ているときだけ */
+  .controls.main:not(:has(#resume[style*="inline-block"])) { display: none; }
+  /* 状態の一行は、エラーのときだけ */
+  #status { display: none; margin: 8px 0 0; min-height: 0; }
+  #status.err { display: block; }
+  /* 余白は 8px か 16px にそろえる */
+  h1 { margin: 0; }
+  header { margin-bottom: 8px; }
+  #topicCard { margin: 0 0 8px; }
+  #stage { margin: 0; }
+  .controls.main, .controls.small { margin-top: 8px; }
+  footer { margin-top: 16px; }
+  /* 証拠カードは名前だけの小さいチップを1列に（説明は title） */
+  #hintCards { flex-wrap: nowrap; gap: 8px; margin-top: 8px; overflow-x: auto; }
+  #hintCards button.hc { white-space: nowrap; max-width: none; flex: none; }
+  #hintCards .hc b { margin-right: 0; font-size: inherit; }
+  /* 消した段の分だけ舞台を高くする（ひとりで挑戦はお題の帯の分を引く） */
+  body.versus #stage { height: clamp(340px, calc(100dvh - 200px), 560px); }
+  body.solo #stage { height: clamp(340px, calc(100dvh - 250px), 560px); }
+  /* スマホで点数バーが縦に折れる・ロゴが2行に割れるのを直す（10/22） */
+  #soloScore { white-space: nowrap; }
+  h1 { white-space: nowrap; }
+  @media (max-width: 560px) {
+    #soloScore { gap: 6px; padding: 2px 10px; font-size: .78rem; }
+    #soloScore small { display: none; }
+  }
+body.inCourt #intro,body.inCourt #topics{display:none!important}
+body.inCourt #status{display:block}
+#resetCourt{display:none;position:fixed;right:10px;top:8px;z-index:9999;padding:6px 10px;font-size:13px;transform:none}
+body.inCourt #resetCourt{display:block}
+#courtTools,#changeOther{display:none}
+body.inCourt #courtTools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+body.versus #changeOther{display:inline-block}
+.courtNames input{width: min(41vw,185px);padding:8px;background:#211832;border:1px solid #8973a3;color:white;border-radius:6px;font:14px system-ui}
+.courtNames input::placeholder{color:#e1d7f2}
+</style>
+<link rel="preload" href="img/panic.png" as="image">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1><svg aria-hidden="true" viewBox="0 0 28 28" fill="currentColor"><g transform="rotate(38 14 12)"><path d="M5 4H23V14H5ZM3 2H7V16H3ZM21 2H25V16H21ZM12 14H16V28H12Z"/></g><path d="M13 23H26V26H13Z"/></svg>おうち裁判</h1>
+    <span id="hearingTitle"></span>
+    <button id="resetCourt" class="mini" aria-label="終了してタイトルへ">タイトルへ</button>
+  </header>
+
+  <div id="steps"></div>
+  <div id="topicCard"></div>
+  <div id="stage">
+    <div id="bg"></div>
+    <div id="castStage" aria-hidden="true">
+      <div class="seat" id="seat-lawyerP"><img src="img/ponko.png" alt=""></div>
+      <div class="seat" id="seat-lawyerD"><img id="rightCounsel" src="img/konta.png" alt=""></div>
+    </div>
+    <div id="courtPartner" role="img" aria-label="スタックちゃん"><i class="botFace"><i></i></i></div>
+    <div id="balance"><span id="balP">原告</span><div id="balTrack"><div id="balFill"></div><div id="balMark">⚖️</div></div><span id="balD">被告</span></div>
+    <div id="feverClock" class="display"></div>
+    <div id="paceCount" class="display"></div>
+    <div id="robotPanel" hidden>
+      <canvas id="robotFace" width="320" height="240" role="img" aria-label="スタックちゃんの顔に出ているもの"></canvas>
+      <p id="robotNote"></p>
+      <small>ロボット版の大人用の控えです。子どもには見せなくて大丈夫。この画面は開いたままにしてください。</small>
+    </div>
+    <div id="soloScore" class="display"></div>
+    <div id="score" class="display">論破 <span id="pts">0</span>pt <span id="combo"></span></div>
+    <div id="title"><div><div style="color:var(--muted)">本日の称号</div><div class="badge display" id="badge">論破王</div></div></div>
+    <div id="speed"></div>
+    <div id="hero"><img id="heroImg" src="img/tanuki.png" alt=""></div>
+    <div id="nameplate" class="display">裁判長タヌキ</div>
+    <div id="box">けんかしたら、開廷。「ひとりで挑戦」か「ふたりで対戦」を押して、マイクを許可してね。</div>
+    <div id="shout" class="display">論破！</div>
+    <div id="cutin"><span class="display">そこ、ヘン！</span></div>
+    <div id="glass"></div>
+    <div id="kotodama"></div>
+    <div id="vote"><div><h2 class="display">投票タイム</h2><div class="reels" id="reels"></div></div></div>
+    <div id="roulette"><div><h2 id="rTitle" class="display">罰ゲーム</h2><div id="rWho"></div><div id="rItem" class="display">？？？</div><div id="rImg"></div><div id="count" class="display"></div></div></div>
+    <div id="stamp" class="display">和解</div>
+    <div id="coach"></div>
+    <div id="result"></div>
+    <div id="banner" class="display"></div>
+    <div id="paused" class="display">⏸ 一時停止中</div>
+    <div id="intro">
+      <nav class="arcNav" aria-label="ゲーム設定">
+        <button id="collection"><svg viewBox="0 0 24 24" fill="#ffce36"><path d="M6 2h12v2h5v3q0 6-7 7l-3 2v3h4v3H7v-3h4v-3l-3-2Q1 13 1 7V4h5zm0 4H3q0 4 4 5zm12 0-1 5q4-1 4-5z"/></svg><span id="badgeShelf"></span></button>
+        <button id="nameEdit"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M2 22v-2a10 7 0 0 1 20 0v2z"/></svg><span id="playerLabel">なまえ</span></button>
+        <button id="theme" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4v12a4 3 0 1 0 2 3V9l10-2v7a4 3 0 1 0 2 3V1z"/></svg><span id="themeText">BGM</span></button>
+      </nav>
+      <div class="poster">
+        <div class="redhalf"></div><div class="dots"></div><div class="rays"></div><div class="split"></div>
+        <div class="actors">
+          <button class="actor pon" aria-label="ポン子からのヒント"><img src="img/ponko.png" alt="ポン子"></button>
+          <button class="actor kon" aria-label="コン太の挑発"><img src="img/konta.png" alt="コン太"></button>
+          <button class="actor chief" aria-label="裁判長の木槌"><img src="img/tanuki.png" alt="裁判長"></button>
+          <svg class="burst" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <defs><linearGradient id="starGold" x2="0" y2="1"><stop stop-color="#fffec2"/><stop offset=".6" stop-color="#ffe443"/><stop offset="1" stop-color="#ff821a"/></linearGradient></defs>
+            <polygon fill="url(#starGold)" points="0,9 26,30 19,0 38,28 46,13 51,27 67,4 66,26 90,2 79,33 100,18 81,49 97,54 76,60 92,92 68,73 69,100 45,75 20,95 28,74 0,86 21,60 3,50 21,44"/>
+          </svg>
+          <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 780 492" width="780" height="492" role="img" aria-label="おうち裁判" class="wordmark" stroke-linejoin="round">
+<defs>
+ <linearGradient id="verdictGold" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#fffdbc"/><stop offset=".22" stop-color="#fff568"/><stop offset=".58" stop-color="#ffdc2d"/><stop offset="1" stop-color="#ff9c0c"/>
+ </linearGradient>
+ <g id="kana" stroke-linecap="round" fill="none">
+  <path d="M149 116Q192 119 230 108M196 85L196 187C196 226 128 201 149 177C172 151 263 130 266 173C268 193 251 202 231 203M262 94l25 17"/>
+  <path d="M354 81l69 8M331 138C454 96 474 176 362 207"/>
+  <path d="M473 112Q534 113 594 101M519 75Q514 121 497 164C606 109 624 215 515 203"/>
+ </g>
+ <path id="kanji" fill-rule="nonzero" d="M75 245h154v28H75z M131 226h38v66h-38z M53 284H370v31H53z
+ M65 329h164v28H65z M134 314h36v22h-36z
+ M147 339l28 13q-44 53-110 73l-18-28q55-16 100-58z
+ M105 389l35-16v45l54-15 3 30-92 26z M150 377l21-20 55 47-23 22z M180 381l27-27 22 16-31 28z
+ M239 226h40q0 166 50 185l14-40 34 22q-11 63-41 63-89-4-97-230z
+ M320 322l36 11q-31 82-127 129l-26-28q88-39 117-112z M295 240l28-20 42 39-30 21z
+ M408 246l35-12 29 62-35 10z M490 229h42v222h-42z M576 233l37 12-34 60-34-9z
+ M413 310h193v32H413z M399 364h215v34H399z M623 249h36v137h-36z M682 227h42v188q0 37-36 37h-56l-10-38h60z"/>
+</defs>
+<g stroke="#160f2e" stroke-width="14">
+ <path fill="#ff4e69" d="M67 137V67h44v43l47-24 104 57v58H93v-51z"/>
+ <path fill="#fff4b1" d="M45 135L164 51l113 75-17 21-96-62-101 72z"/>
+ <path fill="#ffb731" d="M67 148L164 81l82 54v78H67z"/>
+ <path fill="#fff" d="M88 158h33v33H88z" stroke-width="7"/>
+ <g transform="translate(666 107) rotate(37)">
+  <rect x="-16" y="0" width="32" height="156" rx="13" fill="#a34828"/>
+  <rect x="-58" y="-31" width="116" height="65" rx="9" fill="#cf6231"/>
+  <rect x="-76" y="-42" width="28" height="88" rx="9" fill="#ffcf40"/>
+  <rect x="48" y="-42" width="28" height="88" rx="9" fill="#ffcf40"/>
+  <path d="M-34-12H32" stroke="#ffcd7a" stroke-width="9"/>
+ </g>
+</g>
+<g transform="translate(3,-1)">
+ <g transform="translate(5,12)" stroke="#160f2e" fill="#160f2e">
+  <use xlink:href="#kana" stroke-width="78"/><use xlink:href="#kanji" stroke-width="37"/>
+ </g>
+ <g transform="translate(4,9)" stroke="#ff2966" fill="#ff2966">
+  <use xlink:href="#kana" stroke-width="64"/><use xlink:href="#kanji" stroke-width="24"/>
+ </g>
+ <use xlink:href="#kana" stroke="#160f2e" stroke-width="62"/>
+ <use xlink:href="#kanji" fill="#160f2e" stroke="#160f2e" stroke-width="29"/>
+ <use xlink:href="#kana" stroke="#fff" stroke-width="31"/>
+ <use xlink:href="#kanji" fill="url(#verdictGold)"/>
+</g>
+<path d="M360 62L370 31 381 59 366 64ZM396 54l19-38 10 11-19 31zM429 60l29-19 2 14-29 13z" fill="#ffed59" stroke="#160f2e" stroke-width="6"/>
+<path fill="#fff" d="M82 270l5 15 16 5-16 5-5 16-5-16-16-5 16-5z M700 368l5 18 18 5-18 6-5 18-6-18-18-6 18-5Z"/>
+</svg>
+
+          <div id="quote" class="display" aria-live="polite"></div>
+          <div class="ribbon display">「そこ、ヘン！」で相棒を救え！</div>
+        </div>
+      </div>
+      <div class="arcMenu">
+        <div id="challengeBox"></div>
+        <div class="playBtns">
+          <button id="story" class="modeBtn"><span><strong class="display">ストーリー</strong><small id="storySub">第１話　相棒はプリン泥棒！？</small></span></button>
+          <button id="solo" class="modeBtn"><span><strong class="display">ひとりで挑戦</strong><small>声でコン太と３ラウンド</small></span></button>
+          <button id="open" class="modeBtn"><span><strong class="display">ふたりで対戦</strong><small>声で３ラウンドのスピード裁判</small></span></button>
+        </div>
+        <button id="quick" class="display"><svg viewBox="0 0 18 24"><path fill="#ffdc38" d="M9 0h9l-8 10h7L2 24l5-11H0z"/></svg>10秒！ 論破チャレンジ <small>マイク不要</small></button>
+        <label id="voiceRow" hidden>ふたりで対戦の声 <select id="voicePick"></select></label>
+        <label id="robotRow" hidden><input type="checkbox" id="robotPick"> ふたりで対戦を、画面なし（スタックちゃんだけ）で遊ぶ</label>
+      </div>
+      <dialog id="arcPanel" aria-labelledby="arcHeading">
+        <button id="arcClose" aria-label="閉じる">×</button>
+        <h2 id="arcHeading" class="display"></h2>
+        <form method="dialog" class="courtNames" id="nameForm">
+          <label>あなたの呼び名（ふたりなら原告）<input id="courtName" maxlength="12" placeholder="空欄でも遊べるよ"></label>
+          <label>ふたり目の呼び名（被告）<input id="courtOther" maxlength="12" placeholder="ふたりで遊ぶときだけ"></label>
+          <button class="arcAction display">決定</button>
+        </form>
+        <section id="prizes"><p id="rivalLine">はじめての対決！</p><div id="prizeList"></div></section>
+        <section id="quickPlay" hidden></section>
+        <section id="caseFile" hidden></section>
+      </dialog>
+    </div>
+    <div id="topics"></div>
+    <div id="flash"></div>
+  </div>
+
+  <div class="controls main">
+    <button id="ronpa" class="display" disabled><span>論破！</span></button>
+    <button id="turnBtn" class="display gold" style="display:none"><span>🙋 話しおわった！</span></button>
+    <button id="resume" class="display gold"><span>再開する</span></button>
+  </div>
+  <div class="courtBar">
+  <div class="controls small">
+    <button id="objection" class="mini" disabled>そこ、ヘン！</button>
+    <button id="evidenceBtn" class="mini" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H7L9 3H15L17 6H21V20H3Z"/><circle cx="12" cy="13" r="4"/></svg>証拠品</button>
+    <button id="pauseBtn" class="mini" disabled title="一時停止" aria-label="一時停止"><span>Ⅱ</span></button>
+    <button id="close" class="mini" disabled title="閉廷" aria-label="閉廷">閉廷</button>
+    <button id="verdictBtn" class="mini" disabled style="display:none"><span>判決へ</span></button>
+    <input id="pass" type="password">
+  </div>
+  <div id="cam"><video id="video" autoplay playsinline muted></video><br><button id="submitEv"><span>この証拠を見せる</span></button> <button id="cancelEv" class="sub"><span>やめる</span></button></div>
+  <div id="courtTools"><button class="mini" id="changeName">名前の変更</button> <button id="changeOther" class="mini">被告の名前</button> <button class="mini" id="music">BGM 準備中</button></div>
+  <div id="status"></div>
+  </div>
+  <div id="evidence"></div>
+  <!-- 会話の記録はコードが使うので残す（画面には出さない 10/21） -->
+  <pre id="log" style="display:none"></pre>
+  <div id="rdkinfo">RDK 接続待ち</div>
+  <footer>娯楽作品です。判決に法的な効力はありません。　<br>BGM：魔王魂</footer>
+</main>
+<script type="module" src="app.js"></script>
+<script type="module" src="arcade.js"></script>
+</body>
+</html>

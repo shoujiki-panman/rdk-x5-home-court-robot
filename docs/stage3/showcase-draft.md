@@ -1,0 +1,41 @@
+<!-- Draft for projects/Shu-Project-HomeCourtRobot.md in the official repository. Replace every TODO before opening the pull request. -->
+# Home Court Robot
+
+- **Participant:** Shu
+- **Stage completed:** 3
+- **Repository:** https://github.com/shoujiki-panman/rdk-x5-home-court-robot
+- **Demo video:** TODO
+- **Community post:** TODO
+- **License:** MIT (code); see NOTICE for images, voices and third-party parts
+
+## Summary
+
+Home Court Robot is a tabletop judge for small family arguments. Two players tell their sides in a three-round speed trial. Without a judge, the louder player wins. So the robot has one job that changes the game: it keeps the turns.
+
+An RDK X5 watches both players and runs two models on its BPU at the same time: body and face detection, and 106 face landmarks. It combines the movement of each mouth with the sound in the room to tell who is speaking. StackChan is the judge. It turns to the player whose turn it is, counts down the last five seconds of thinking time, and calls 「静粛に！」 (order!) when the other player talks over them. When the camera is not sure, nobody is penalised. After six turns it reads the score, gives a verdict and picks a silly penalty.
+
+There is no screen on the table, and camera images never leave the RDK.
+
+## Technical Highlights
+
+- **RDK board / image:** RDK X5, RDK OS 3.5.0, TogetheROS.Bot Humble
+- **AI models on the BPU:** `multitask_body_head_face_hand_kps_960x544`, `faceLandmark106pts`
+- **BPU evidence and performance:** TODO (from docs/stage3/benchmark.md)
+- **Sensor fusion:** mouth movement from the camera with voice level from the microphone; both must agree for 0.45 s
+- **Sensors and actuators:** USB camera, microphone, StackChan (K151) head motor, display and touch sensor
+- **ROS 2:** camera, codec, two inference nodes and `court_eyes`; game cues on `/court/judge_cue`
+
+## Links and Evidence
+
+- Quick Start: https://github.com/shoujiki-panman/rdk-x5-home-court-robot#quick-start
+- Technical guide: https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage3/technical-guide.md
+- Benchmark: https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage3/benchmark.md
+- [Stage 1](https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage1/README.md) · [Stage 2](https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage2/proposal.md)
+
+## Known Limitations and Safety
+
+The robot is limp until its head is touched. Another touch, or 1.2 s without a signed command, releases the motors. Only the head turns, 16° to each side. The dialogue needs the internet and speaks Japanese. The Stage 2 plan changed: the judge no longer walks, and recognising objects as evidence is not in this version.
+
+---
+
+I agree that this showcase document may be used by the Robotics Dream Keeper Challenge organizers for program promotion, judging, and archives as described in the official README.

@@ -1,104 +1,91 @@
-# RDK X5 Home Court Robot — Stage 1
+# Home Court Robot — RDK X5 + StackChan
 
 My entry for the **Robotics Dream Keeper Challenge 2026 Winter**.
 
-Project idea: a **home court robot**. RDK X5 is the brain: it watches the living room with a camera and detects events on the BPU, so video never leaves the house. My StackChan is the body: it turns to the person speaking and announces a verdict.
+**A tabletop judge that keeps order in small family arguments.** Two players tell their sides in a three-round speed trial. An RDK X5 watches both mouths on its BPU, so the judge knows who is speaking. StackChan is the judge: it turns to the player whose turn it is, counts down the last five seconds, and calls for silence when the other player talks over them. There is no screen on the table.
 
-This repository starts with Stage 1 (Ignite): board bring-up, a camera, and a first on-device AI task.
+日本語：きょうだいや親子の小さなもめごとを、3ラウンドのスピード裁判で楽しく解決する卓上ロボットです。RDK X5 がふたりの口元を見て、スタックちゃんの裁判長が番の人を向き、割り込みを「静粛に！」と止めます。
 
-日本語：RDK X5 の冬チャレンジの作品リポジトリです。ステージ1として、ボードの起動・SSH・USB カメラ・BPU での YOLO11 物体検出までを動かしました（2026-10-31、DUG Tokyo #1 にて）。
+![What the judge shows](docs/stage3/robot-face.png)
 
-![RDK X5](evidence/00-board.jpg)
+*Rendered by the real robot sketch running on a computer. Photos of the hardware follow with the demo video.*
 
-## Stage 1 status (2026-10-31)
+## Status
 
-| Challenge | Result | Evidence |
-| --- | --- | --- |
-| 1. Board bring-up | Connected with RDK Studio (Type-C direct) and logged in over SSH | [01-ssh-system-info.txt](evidence/01-ssh-system-info.txt) |
-| 2. Sensor | USB camera (ELECOM UCAM-C0220F) detected as `/dev/video0`, captured a 640×480 frame with ffmpeg | [02-camera-capture-blurred.jpg](evidence/02-camera-capture-blurred.jpg) |
-| 3. First AI task | YOLO11n object detection on the BPU, 28.4 FPS / about 25 ms per frame with the live camera | [03-yolo11-kite.jpg](evidence/03-yolo11-kite.jpg), [04-yolo11-camera-blurred.jpg](evidence/04-yolo11-camera-blurred.jpg) |
+This is the `stage3` branch, in preparation for the final submission.
 
-All Stage 1 evidence was taken on 2026-10-31 at DUG Tokyo #1 (Akihabara), on an RDK X5 lent at the venue, and run by me. People's faces in the camera shots are pixelated. I will re-run the same steps on my own sample kit and replace these images.
+| Part | State |
+| --- | --- |
+| Three-round trial, scoring, thinking time, verdict, penalty | Works. Played end to end by an automatic test with a stand-in voice service and a stand-in RDK |
+| Judge's face and signed Wi-Fi link | Works on a computer with the real sketch, the official display library and the real RDK sender. **Not yet built or flashed on the robot** |
+| Body and face models on the RDK X5 | Graph and cue logic written. **To be measured on the board** ([benchmark](docs/stage3/benchmark.md)) |
+| Judge's chair moved by the neck servos | Cues are published on ROS 2. The mechanism is not built |
 
-![YOLO11 on the official sample image](evidence/03-yolo11-kite.jpg)
+[Stage 1](docs/stage1/README.md) · [Stage 2 proposal](docs/stage2/proposal.md) · [Roadmap](ROADMAP.md)
 
-The USB camera frame, then YOLO11 on the BPU with the live camera (faces pixelated):
+## How a trial works
 
-![USB camera frame](evidence/02-camera-capture-blurred.jpg)
-![YOLO11 on the live camera](evidence/04-yolo11-camera-blurred.jpg)
+1. The plaintiff and the defendant speak once each per round: their side, a counter, and a deciding point worth double.
+2. A silent player gets a hint after 6 s and passes after 8 s more. Any speech restarts the clock. "Wait" (「待って」) adds 15 s.
+3. If the other player's **mouth moves while a voice is heard**, the judge turns to them and calls 「静粛に！」. The first time is a warning. After that, the player who was interrupted gets 10 points. When the camera is not sure, nobody is penalised.
+4. After six turns the judge reads the score and the verdict, and picks a silly, harmless penalty.
 
-## Hardware
+Remove the robot and the game changes: nobody keeps the turns.
 
-- D-Robotics RDK X5 (board lent at the venue)
-- Power adapter on the `PWR` port, Mac connected to the `USB2` port
-- USB camera: ELECOM UCAM-C0220F
-- Mac (Apple silicon) with RDK Studio 1.5.2
+## Quick Start
 
-## Software
+You need an RDK X5 (RDK OS 3.5.0, TogetheROS.Bot Humble), a USB camera, a Mac with Node.js 22 and Chrome, and optionally an M5Stack StackChan (K151). The Mac runs the dialogue and sound, out of the players' sight.
 
-- System image: Ubuntu 22.04.5 LTS, kernel 6.1.83, RDK OS 3.5.0
-- Official sample: `/app/pydev_demo/02_detection_sample/02_ultralytics_yolo11` (preinstalled on the image)
-- Model: `yolo11n_detect_bayese_640x640_nv12.bin` (COCO, 80 classes)
-- Python 3, OpenCV (`cv2`), ffmpeg (all preinstalled on the image)
+**Try it with only a Mac.** Tick 「画面なし（スタックちゃんだけ）で遊ぶ」 on the title page, then press 「ふたりで対戦」. The page shows what the robot's face would show.
 
-## Setup
-
-1. Connect the board with RDK Studio using **RDK Type-C direct**. RDK Studio asks for the Mac's administrator password in its own dialog to set up the network.
-2. The board appears at `192.168.128.10` (the Mac side gets `192.168.128.100`).
-3. Use a dedicated SSH key for the board, kept outside `~/.ssh` and outside this repository:
-
-```bash
-ssh-keygen -t ed25519 -N "" -f ~/Developer/rdk-keys/id_rdk -C "rdk-x5@mac"
+```sh
+git clone -b stage3 https://github.com/shoujiki-panman/rdk-x5-home-court-robot
+cd rdk-x5-home-court-robot/game && bash rdk/play.sh
 ```
 
-Add the public key to `/root/.ssh/authorized_keys` on the board from the RDK Studio terminal, then:
+**Launch with the RDK X5.** On the board, start the camera and both models:
 
-```bash
-ssh -i ~/Developer/rdk-keys/id_rdk -o UserKnownHostsFile=~/Developer/rdk-keys/known_hosts root@192.168.128.10
+```sh
+git clone -b stage3 https://github.com/shoujiki-panman/rdk-x5-home-court-robot
+cd rdk-x5-home-court-robot
+source /opt/tros/humble/setup.bash
+ros2 launch ./launch/court.launch.py
 ```
 
-## Commands
+On the Mac, stop `play.sh` if it is running, then:
 
-Check the camera and take one frame:
-
-```bash
-ls /dev/video*
-ffmpeg -loglevel error -y -f v4l2 -video_size 640x480 -i /dev/video0 -frames:v 1 /root/stage1/cam.jpg
+```sh
+cd rdk-x5-home-court-robot/game
+RDK_CAMERA_WIDTH=640 RDK_HOST=user@board RDK_ALIAS=known-host-name bash rdk/start.sh
 ```
 
-Run the official YOLO11 sample on an image:
+`RDK_ALIAS` is the board's name in your known-hosts file (`RDK_KNOWN_HOSTS` sets the file). Add `RDK_COURTGAZE=wifi` to use StackChan, then touch its head to arm it. Building the robot sketch is described in the [technical guide](docs/stage3/technical-guide.md#robot-sketch).
 
-```bash
-cd /app/pydev_demo/02_detection_sample/02_ultralytics_yolo11
-python3 ultralytics_yolo11.py \
-  --model-path yolo11n_detect_bayese_640x640_nv12.bin \
-  --test-img kite.jpg \
-  --label-file coco_classes.names \
-  --img-save-path /root/stage1/yolo11_kite.jpg
+**Stop.** Touch StackChan's head: the motors go limp at once. Then press Ctrl+C on the Mac and on the board. If the Mac, the RDK or the Wi-Fi stops, the robot goes limp by itself after 1.2 s.
+
+**Recover.** Start the board's launch file, then `start.sh`, then touch the head again. The robot never re-arms by itself. If only the voice connection drops, press 「再開する」 to continue the same trial.
+
+## Tests
+
+```sh
+python3 -m unittest tests/test_benchmark.py
+cd game
+node --test tests/*.test.mjs
+python3 -m unittest tests/test_*.py
+ROBOT=1 NODE_PATH=<playwright node_modules> node tests/gpt-live-e2e.cjs
+M5GFX=<M5GFX/src> bash tests/firmware/run.sh /tmp/faces
 ```
 
-Live detection in a browser ([live_web.py](live_web.py)): USB camera → YOLO11 on the BPU → MJPEG over HTTP. It reuses the class from the official sample.
+## Repository
 
-```bash
-scp -i ~/Developer/rdk-keys/id_rdk live_web.py root@192.168.128.10:/root/stage1/
-ssh -i ~/Developer/rdk-keys/id_rdk root@192.168.128.10 'cd /root/stage1 && nohup python3 live_web.py > live_web.log 2>&1 &'
-```
+| Path | Contents |
+| --- | --- |
+| `launch/` | ROS 2 graph: camera, body model, face landmark model |
+| `game/rdk/` | Cue logic for the RDK, the Mac bridge, and the robot sketch (`CourtWifi`) |
+| `game/public/` | The game. Copied from [ouchi-court](https://github.com/shoujiki-panman/ouchi-court) `gpt-live-switch`, commit `5e8c10d` |
+| `scripts/benchmark.py` | Measures both models during a trial |
+| `docs/stage3/` | [Technical guide](docs/stage3/technical-guide.md) and [benchmark](docs/stage3/benchmark.md) |
 
-Open `http://192.168.128.10:8080` on the Mac. To view it from a phone on the same Wi-Fi, forward the port through the Mac:
+## License
 
-```bash
-ssh -i ~/Developer/rdk-keys/id_rdk -N -L 0.0.0.0:8080:127.0.0.1:8080 root@192.168.128.10
-```
-
-## Troubleshooting
-
-- **`No route to host` from the Mac's Terminal app, while RDK Studio can reach the board.** Probably macOS Local Network permission for the Terminal app (not confirmed). Check System Settings → Privacy & Security → Local Network.
-- **No `/dev/video*`.** The camera was not detected yet when the system info was taken. Plug the camera into a USB-A port on the board and check `lsusb` and `ls /dev/video*` again.
-- **Which port is which.** `PWR` is for the power adapter only. Use `USB2` for the Mac. `UART` is not needed for this setup.
-- **Do not publish secrets.** Keep the SSH key, Wi-Fi passwords and device serials out of the repository. Camera images with other people in them are not published either.
-
-## Next
-
-- Re-run Stage 1 on my own sample kit and replace the venue evidence
-- Stage 1 update on Discord and the showcase PR (by 2026-11-10)
-- Stage 2: design the home court robot (RDK X5 + StackChan)
+Code: [MIT](LICENSE). Images, voices and third-party software keep their own terms: see [NOTICE](NOTICE.md).
