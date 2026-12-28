@@ -59,7 +59,7 @@ cd rdk-x5-home-court-robot/game
 RDK_CAMERA_WIDTH=640 RDK_HOST=user@board RDK_ALIAS=known-host-name bash rdk/start.sh
 ```
 
-`RDK_ALIAS` is the board's name in your known-hosts file (`RDK_KNOWN_HOSTS` sets the file). Add `RDK_COURTGAZE=wifi` to use StackChan, then touch its head to arm it. Building the robot sketch is described in the [technical guide](docs/stage3/technical-guide.md#robot-sketch).
+`RDK_ALIAS` is the board's name in your known-hosts file (`RDK_KNOWN_HOSTS` sets the file). Add `RDK_COURTGAZE=wifi` to use StackChan, then touch its head to arm it. On a Mac, `bash scripts/rdk.sh board`, `game` and `bench` do the copy, launch, play and measurement steps over SSH. Building the robot sketch is described in the [technical guide](docs/stage3/technical-guide.md#robot-sketch).
 
 **Stop.** Touch StackChan's head: the motors go limp at once. Then press Ctrl+C on the Mac and on the board. If the Mac, the RDK or the Wi-Fi stops, the robot goes limp by itself after 1.2 s.
 

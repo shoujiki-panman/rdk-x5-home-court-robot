@@ -23,13 +23,13 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$ready/ok"; rmdir "$ready"' EXIT
 for i in {1..50}; do if test -f "$ready/ok"; then break; fi; sleep .1; done
 test -f "$ready/ok" || exit 1
-echo 'RDKのパスワードを入力してください。終了は Control+C'
+echo 'パスワードを聞かれたら、RDKのものを入力してください。終了は Control+C'
 {
  COPYFILE_DISABLE=1 tar -cf - court_eyes.py court_vision.py wifi_gaze.py observe.py | base64 | tr -d '\r\n'
  printf '\n'
  if [[ "$port" == wifi ]]; then printf '%s %s\n' "$robot" "$code"; fi
  while sleep 3; do echo alive; done
-} | ssh -T -o ConnectTimeout=7 -o ExitOnForwardFailure=yes -o ServerAliveInterval=6 -o ServerAliveCountMax=3 -o HostKeyAlias="$RDK_ALIAS" -o UserKnownHostsFile="${RDK_KNOWN_HOSTS:-$HOME/Developer/rdk-keys/known_hosts}" -o StrictHostKeyChecking=yes -L 127.0.0.1:8765:127.0.0.1:8765 "$RDK_HOST" "export COURT_GAZE=$port COURT_WIDTH=$width;" 'bash -c "
+} | ssh -T ${RDK_KEY:+-i "$RDK_KEY"} -o ConnectTimeout=7 -o ExitOnForwardFailure=yes -o ServerAliveInterval=6 -o ServerAliveCountMax=3 -o HostKeyAlias="$RDK_ALIAS" -o UserKnownHostsFile="${RDK_KNOWN_HOSTS:-$HOME/Developer/rdk-keys/known_hosts}" -o StrictHostKeyChecking=yes -L 127.0.0.1:8765:127.0.0.1:8765 "$RDK_HOST" "export COURT_GAZE=$port COURT_WIDTH=$width;" 'bash -c "
 export ROS_HOME=\$HOME/.ros ROS_LOG_DIR=\$HOME/.ros/log
 source /opt/tros/humble/setup.bash || exit 1
 set -eo pipefail
