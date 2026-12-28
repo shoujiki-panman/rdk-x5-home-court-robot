@@ -19,7 +19,7 @@ case "$1" in
 board)
   COPYFILE_DISABLE=1 tar -cf - launch scripts/benchmark.py | ssh "${opts[@]}" "$RDK_HOST" 'mkdir -p ~/court && tar -xf - -C ~/court
     if ! ls /dev/video* >/dev/null 2>&1; then echo "カメラが見つかりません。USB-A に差し直してください"; exit 1; fi
-    if pgrep -f "live_web.py|hobot_usb_cam" >/dev/null; then echo "前のカメラのプログラムが残っています。RDK を再起動してください"; exit 1; fi
+    if pgrep -x hobot_usb_cam >/dev/null || pgrep -f "[l]ive_web.py" >/dev/null; then echo "前のカメラのプログラムが残っています。RDK を再起動してください"; exit 1; fi
     source /opt/tros/humble/setup.bash || { echo "TROS が見つかりません"; exit 1; }
     for p in hobot_shm hobot_usb_cam hobot_codec mono2d_body_detection face_landmarks_detection; do
       ros2 pkg prefix $p >/dev/null 2>&1 || { echo "足りないもの: $p"; miss=1; }
