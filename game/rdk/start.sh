@@ -46,7 +46,12 @@ rmdir \"\$d\"
 exit \$result
 "' | while IFS= read -r line; do
  case "$line" in
- 'Private PC link: http://127.0.0.1:8899/#court-eyes='*) open -a "Google Chrome" "${line#Private PC link: }" || open "${line#Private PC link: }" || echo "$line";;
+ 'Private PC link: http://127.0.0.1:8899/#court-eyes='*) link=${line#Private PC link: }
+  if [[ "$port" == wifi ]]; then
+   open -na "Google Chrome" --args --user-data-dir="$HOME/Developer/court-chrome" --no-first-run --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream "${link%%#*}?robot#${link#*#}" || echo "$line"
+  else
+   open -a "Google Chrome" "$link" || open "$link" || echo "$line"
+  fi;;
  *) echo "$line";;
  esac
 done

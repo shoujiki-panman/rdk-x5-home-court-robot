@@ -23,7 +23,7 @@ flowchart LR
 
 Two BPU models run at the same time for the whole trial, while the CPU matches their results with the sound level from the Mac.
 
-**Camera images never leave the RDK.** The Mac receives only mouth states, raised-hand counters, track numbers and freshness. The microphone audio goes to the voice service that runs the dialogue. A photo is sent only if an adult presses the evidence button on the Mac, and it comes from the Mac's camera.
+**Camera images never leave the RDK.** The Mac receives only mouth states, raised-hand counters, track numbers and freshness. The microphone audio goes to the voice service that runs the dialogue. A photo is sent only if an adult presses the evidence button on the Mac. It comes from the Mac's camera and goes to the voice service in use: Google Gemini Live by default, or OpenAI GPT-Live when it is selected.
 
 ## Interfaces
 
@@ -66,6 +66,27 @@ The sketch replaces the software on the robot. **Back it up first**: `bash game/
 4. Start `start.sh` with `RDK_COURTGAZE=wifi` and enter the address and the 16-digit code shown on the robot.
 
 The robot code can be tested without a robot: `game/tests/firmware/run.sh` compiles the real sketch for a computer and drives it with the real RDK sender. It does not test the motors, the touch sensor, the Wi-Fi or the ESP32 build.
+
+## Fixes after the first hardware test (28 December)
+
+The sketch was built and flashed on my K151 on 28 December, and it joined the 2.4 GHz Wi-Fi. A signed packet sent from the RDK was answered by the robot. In the game, however, the robot never armed. Four changes followed:
+
+- **Late replies.** The RDK accepted a reply only to its newest heartbeat, and it sends one every 0.15 s. Over Wi-Fi the robot's reply took about 0.2 s, so every reply was dropped. Now a reply to any heartbeat sent in the last 0.65 s counts, and the newest one sets the armed state (`game/rdk/wifi_gaze.py`).
+- **Wi-Fi power save is off** on the robot, which shortens the reply time.
+- **Pairing over USB.** While it is not armed, the robot prints its IP address and its code on the USB serial line, and nowhere else. The Mac launcher reads them, so nobody types them.
+- **Start with a touch.** In the screenless mode, touching StackChan's head starts 「ふたりで対戦」. A Chrome profile used only for this game lets sound and the microphone start without a click.
+
+`scripts/court.command` does everything on a Mac in one double-click: it checks the fixes, rebuilds and flashes the sketch only when it changed, reads the robot's address over USB, connects to the RDK with a key, starts the camera and both models, opens the game, and runs the 60 s measurement once the robot is armed. It stops everything when its window closes.
+
+What was verified on the hardware, and what was not:
+
+| Item | State on 29 December |
+| --- | --- |
+| Sketch built and flashed on the K151, Wi-Fi joined | Done |
+| Both BPU models running on the RDK X5 | Done, 15 results/s each |
+| Robot answers a signed packet from the RDK | Done |
+| Late-reply fix | Tested against a stand-in robot that answers 0.2 to 0.5 s late |
+| Full trial with the robot turning and showing the face | Not recorded before the deadline |
 
 ## Safety
 

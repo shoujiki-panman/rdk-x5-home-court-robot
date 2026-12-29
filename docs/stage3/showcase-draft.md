@@ -5,7 +5,7 @@
 - **Stage completed:** 3
 - **Repository:** https://github.com/shoujiki-panman/rdk-x5-home-court-robot
 - **Demo video:** TODO
-- **Community post:** TODO
+- **Community post:** TODO (Stage 3 update in Shu’s Discord challenge thread)
 - **License:** MIT (code); see NOTICE for images, voices and third-party parts
 
 ## Summary
@@ -20,7 +20,7 @@ There is no screen on the table, and camera images never leave the RDK.
 
 - **RDK board / image:** RDK X5, RDK OS 3.5.0, TogetheROS.Bot Humble
 - **AI models on the BPU:** `multitask_body_head_face_hand_kps_960x544`, `faceLandmark106pts`
-- **BPU evidence and performance:** TODO (from docs/stage3/benchmark.md)
+- **BPU evidence and performance:** both models run on the BPU at the same time, 15 results/s each; body model inference median 9.0 ms (p95 14.0 ms); CPU 11.9 %, BPU 6.7 % over 60 s on 28 December, measured with the camera running but not yet during a trial ([benchmark](https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage3/benchmark.md))
 - **Sensor fusion:** mouth movement from the camera with voice level from the microphone; both must agree for 0.45 s
 - **Sensors and actuators:** USB camera, microphone, StackChan (K151) head motor, display and touch sensor
 - **ROS 2:** camera, codec, two inference nodes and `court_eyes`; game cues on `/court/judge_cue`
@@ -34,7 +34,7 @@ There is no screen on the table, and camera images never leave the RDK.
 
 ## Known Limitations and Safety
 
-The robot is limp until its head is touched. Another touch, or 1.2 s without a signed command, releases the motors. Only the head turns, 16° to each side. The dialogue needs the internet and speaks Japanese. The Stage 2 plan changed: the judge no longer walks, and recognising objects as evidence is not in this version.
+A full trial with the robot turning and showing the face was not recorded before the deadline; see the technical guide for what was verified on the hardware. The robot is limp until its head is touched. Another touch, or 1.2 s without a signed command, releases the motors. Only the head turns, 16° to each side. The dialogue needs the internet and speaks Japanese. The Stage 2 plan changed: the judge no longer walks, and recognising objects as evidence is not in this version.
 
 ---
 

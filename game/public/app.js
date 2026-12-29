@@ -333,6 +333,8 @@ function closeEyes() {
 
 function startEyes(gen) {
   if (!eyeKey || gen !== courtGen || userClosed) return;
+  lobbyEyes?.(); // 頭タッチ待ちの接続を法廷の接続に引き継ぐ
+  lobbyEyes = null;
   const cues = floor = new Floor();
   cues.holdEnabled = mode==="versus";
   const callSeat = i => parties[i] ? parties[i]+"さん" : i === 0 ? "原告さん" : "被告さん";
@@ -2279,6 +2281,19 @@ if (isLocal(location) && $("voicePick")) {
     try { localStorage.setItem("court-robot", robotPick ? "1" : ""); } catch {}
   };
   $("robotRow").hidden = false;
+}
+// ロボット版：「画面なし」なら、Chrome を押さずにスタックちゃんの頭タッチで「ふたりで対戦」を始める
+var lobbyEyes = null;
+if (isLocal(location) && eyeKey && robotPick) {
+  let idle = false, started = false;
+  lobbyEyes = connectEyes(eyeKey, (data) => {
+    if (started) return "center";
+    const out = data?.output;
+    if (data && out !== "wifi-on") idle = true;
+    if (out === "wifi-on" && idle) { started = true; $("open").click(); }
+    else rdkInfo(!data ? "通信待ち" : out === "wifi-ready" ? "スタックちゃんの頭にタッチで開廷" : out === "wifi-on" ? "頭に一度タッチして解除してから、もう一度タッチで開廷" : "本体の応答待ち");
+    return "center";
+  });
 }
 $("close").onclick = () => closeCourt();
 $("resetCourt").onclick = () => closeCourt();

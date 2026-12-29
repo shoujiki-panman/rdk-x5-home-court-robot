@@ -133,6 +133,9 @@ void setup(){
   buffered=canvas.createSprite(M5StackChan.Display().width(),M5StackChan.Display().height());
   disarm();
   WiFi.mode(WIFI_STA);
+#ifdef ARDUINO_ARCH_ESP32
+  WiFi.setSleep(false); // 返事の遅れを減らす
+#endif
   WiFi.persistent(false);
   settings.begin("court",false);
   String ssid=settings.getString("ssid","");
@@ -180,6 +183,11 @@ void loop(){
   if(!armed && uint32_t(now-lastPrompt)>1000){
     lastPrompt=now;
     Serial.println("COURTWIFI-K151-1");
+    if(online){ // USB でつないだ Mac にだけ、IP とコードを知らせる
+      char msg[64]; int n=snprintf(msg,sizeof msg,"COURTWIFI-ADDR %s ",WiFi.localIP().toString().c_str());
+      for(auto b:key) n+=snprintf(msg+n,sizeof msg-n,"%02X",(unsigned)b);
+      Serial.println(msg);
+    }
   }
   for(int i=0;i<128 && Serial.available();i++){
     char c=Serial.read();

@@ -34,6 +34,8 @@ class WifiGaze:
         self.last=self.ack=float('-inf')
         self.seq=0
         self.armed=False
+        self.sent={}
+        self.newest=float('-inf')
 
     @property
     def status(self):
@@ -54,8 +56,12 @@ class WifiGaze:
                     if not hmac.compare_digest(self.sign(packet[:9]),packet[9:]):
                         continue
                     seq=int.from_bytes(packet[:8],'big')
-                    if self.seq==seq and now-self.last<.65:
-                        self.armed=bool(packet[8])
+                    # Wi-Fi の返事が次の合図より遅れても、0.65秒以内に送った合図への返事なら受け取る
+                    sent=self.sent.get(seq)
+                    if sent is not None and now-sent<.65:
+                        if sent>=self.newest:
+                            self.armed=bool(packet[8])
+                            self.newest=sent
                         self.ack=now
             except OSError:
                 pass
@@ -63,6 +69,8 @@ class WifiGaze:
                 return
             self.seq=max(self.seq+1,time.time_ns()//1000000)
             self.last=now
+            self.sent={k:v for k,v in self.sent.items() if now-v<1}
+            self.sent[self.seq]=now
             msg=struct.pack('>Qc',self.seq,{'left':b'L','right':b'R','center':b'C'}[side])
             try:
                 self.sock.send(msg+self.sign(msg))

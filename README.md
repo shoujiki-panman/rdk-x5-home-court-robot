@@ -12,13 +12,13 @@ My entry for the **Robotics Dream Keeper Challenge 2026 Winter**.
 
 ## Status
 
-This is the `stage3` branch, in preparation for the final submission.
+Final submission for Stage 3, 29 December 2026.
 
 | Part | State |
 | --- | --- |
 | Three-round trial, scoring, thinking time, verdict, penalty | Works. Played end to end by an automatic test with a stand-in voice service and a stand-in RDK |
-| Judge's face and signed Wi-Fi link | Works on a computer with the real sketch, the official display library and the real RDK sender. **Not yet built or flashed on the robot** |
-| Body and face models on the RDK X5 | Graph and cue logic written. **To be measured on the board** ([benchmark](docs/stage3/benchmark.md)) |
+| Judge's face and signed Wi-Fi link | Built and flashed on my K151 on 28 December. The robot answers signed packets from the RDK. A full trial with the robot after the [28 December fixes](docs/stage3/technical-guide.md#fixes-after-the-first-hardware-test-28-december) is **not yet recorded** |
+| Body and face models on the RDK X5 | Both run on the BPU at 15 results/s, CPU 11.9 %, BPU 6.7 % ([benchmark](docs/stage3/benchmark.md), 28 December, not yet during a trial) |
 | Judge's chair moved by the neck servos | Cues are published on ROS 2. The mechanism is not built |
 
 [Stage 1](docs/stage1/README.md) · [Stage 2 proposal](docs/stage2/proposal.md) · [Roadmap](ROADMAP.md)
@@ -39,14 +39,14 @@ You need an RDK X5 (RDK OS 3.5.0, TogetheROS.Bot Humble), a USB camera, a Mac wi
 **Try it with only a Mac.** Tick 「画面なし（スタックちゃんだけ）で遊ぶ」 on the title page, then press 「ふたりで対戦」. The page shows what the robot's face would show.
 
 ```sh
-git clone -b stage3 https://github.com/shoujiki-panman/rdk-x5-home-court-robot
+git clone https://github.com/shoujiki-panman/rdk-x5-home-court-robot
 cd rdk-x5-home-court-robot/game && bash rdk/play.sh
 ```
 
 **Launch with the RDK X5.** On the board, start the camera and both models:
 
 ```sh
-git clone -b stage3 https://github.com/shoujiki-panman/rdk-x5-home-court-robot
+git clone https://github.com/shoujiki-panman/rdk-x5-home-court-robot
 cd rdk-x5-home-court-robot
 source /opt/tros/humble/setup.bash
 ros2 launch ./launch/court.launch.py
@@ -60,6 +60,8 @@ RDK_CAMERA_WIDTH=640 RDK_HOST=user@board RDK_ALIAS=known-host-name bash rdk/star
 ```
 
 `RDK_ALIAS` is the board's name in your known-hosts file (`RDK_KNOWN_HOSTS` sets the file). Add `RDK_COURTGAZE=wifi` to use StackChan, then touch its head to arm it. On a Mac, `bash scripts/rdk.sh board`, `game` and `bench` do the copy, launch, play and measurement steps over SSH. Building the robot sketch is described in the [technical guide](docs/stage3/technical-guide.md#robot-sketch).
+
+**One click on a Mac.** With StackChan on the Mac's USB and the RDK on the same Wi-Fi, double-click `scripts/court.command`. It does every step above, reads the robot's address over USB, and opens the game. Touch StackChan's head to start the trial. The first run needs `arduino-cli` and the board settings described in the [technical guide](docs/stage3/technical-guide.md#robot-sketch).
 
 **Stop.** Touch StackChan's head: the motors go limp at once. Then press Ctrl+C on the Mac and on the board. If the Mac, the RDK or the Wi-Fi stops, the robot goes limp by itself after 1.2 s.
 
@@ -84,6 +86,7 @@ M5GFX=<M5GFX/src> bash tests/firmware/run.sh /tmp/faces
 | `game/rdk/` | Cue logic for the RDK, the Mac bridge, and the robot sketch (`CourtWifi`) |
 | `game/public/` | The game. Copied from [ouchi-court](https://github.com/shoujiki-panman/ouchi-court) `gpt-live-switch`, commit `5e8c10d` |
 | `scripts/benchmark.py` | Measures both models during a trial |
+| `scripts/court.command` | One-click launcher for a Mac |
 | `docs/stage3/` | [Technical guide](docs/stage3/technical-guide.md) and [benchmark](docs/stage3/benchmark.md) |
 
 ## License
