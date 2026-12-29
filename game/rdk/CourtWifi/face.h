@@ -83,14 +83,8 @@ void drawFace(G& g, const Show& show, int side, uint8_t expression, uint32_t t, 
     png(g, ART_CARD[rouletteAt(t, show.a % PENALTY_COUNT, &done)], 8, 148);
   }
   if (show.kind) return;
-  const int x = g.width() / 2, y = g.height() / 2;
-  g.fillScreen(TFT_BLACK);
-  eyes(g, y - 13, side, expression);
-  if (expression == 'W') {
-    g.fillCircle(x, y + 42, 14, TFT_WHITE);
-    g.fillCircle(x, y + 42, 9, TFT_BLACK);
-  } else {
-    g.drawLine(x - 17, y + 27, x, y + 33, TFT_WHITE);
-    g.drawLine(x, y + 33, x + 17, y + 27, TFT_WHITE);
-  }
+  // 合図がないときも、たぬ吉の顔のまま（Mac の控えと同じ）。首は頭のモーターが向く
+  (void)side;
+  g.drawJpg(ART_IDLE.data, ART_IDLE.size, 0, 0);
+  png(g, ART_MOUTH[expression == 'W'], 132, 174);
 }
