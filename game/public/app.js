@@ -442,6 +442,8 @@ try { robotPick = isLocal(location) && (localStorage.getItem("court-robot") === 
 let robotOnly = false, robotFacing = null, roundBreak = false, localTalk = false, robotTimer;
 const robotFace = new RobotFace();
 const robotTalking = () => localTalk || !!speaker?.busy;
+// 12/29 実機で途中から外国語を話した
+const JAPANESE_ONLY = "言葉: 話すのは日本語だけ。英語やほかの言語は、あいさつや一言でも使わない。聞き取れなかったときも日本語で聞き返す。";
 const robotShow = (show, hold) => robotOnly && robotFace.put(show, performance.now(), hold);
 function openRobot() {
   robotOnly = !!duel && robotPick;
@@ -581,7 +583,7 @@ async function openCourt(resume = false) {
     heat(0);
     if (gen !== courtGen || userClosed) return;
     const restart = resume && record.length ? `接続が切れたので再開します。これまでの法廷記録:\n${record.map((r) => `${r.who}: ${r.text}`).join("\n").slice(-3000)}\n続きから進めてください（開廷の宣言はしない）。${duel && !duel.done ? `いまはラウンド${duel.round}、次は${duelName(duel.next)}さん。` : ""}${judged ? "判決はもう出ています。" : ""}` : "開廷してください。";
-    const instructions = `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n${nameRule()}\n\n${MC_STYLE}${voice === "gemini" ? "" : `\n\n${duel ? PACE_RULES : WAIT_RULES}`}${duel && robotOnly ? `\n\n${ROBOT_RULES}` : ""}`;
+    const instructions = `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n${nameRule()}\n\n${MC_STYLE}${voice === "gemini" ? "" : `\n\n${duel ? PACE_RULES : WAIT_RULES}`}${duel && robotOnly ? `\n\n${ROBOT_RULES}` : ""}\n\n${JAPANESE_ONLY}`;
     const connect = (opts) => voice === "gpt"
       ? new GptLive({ open: (body) => api("/api/gpt-live", body), speaker, instructions, opening: restart, on: opts.on })
       : new Live(opts);
@@ -1225,11 +1227,15 @@ function duelUndo(seat) {
 function duelPlay(text) {
   if (!duel || duel.done || judged || !text) return;
   const i = duelSide(text), name = possibleName(text);
-  if (name && parties[i] === ["原告", "被告"][i] && name !== parties[1 - i]) {
-    parties[i] = name;
+  const seat = name && parties[i] === ["原告", "被告"][i] ? i : name && parties[1 - i] === ["原告", "被告"][1 - i] ? 1 - i : -1;
+  if (seat >= 0 && name !== parties[1 - seat]) {
+    parties[seat] = name;
     showParties();
     showDuelScore();
+    if (robotOnly) live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（${["原告", "被告"][seat]}の呼び名は${name}さんに決まった。${nameRule()}）` }] }], turnComplete: false } });
   }
+  // 名乗っただけ（「ゆうたです」）は1手に数えない
+  if (name && String(text).replace(/[\s、。！!？?]/g, "").length <= name.length + 6) return;
   if (needsHelp(text)) return;
   const photo = evidence.find((e) => !e.used && e.side === i);
   const play = duel.submit(i, text, parties[i], !!photo);
@@ -1246,6 +1252,11 @@ function duelPlay(text) {
   banner(next || points);
   roundBreak = robotOnly && !!next;
   if (next || duel.done) robotShow(pointsShow(...duel.totals), 3500);
+  else if (robotOnly) {
+    robotShow(pointsShow(...duel.totals), 2500);
+    if (play.amount && speaker) sfx.coin(speaker.ctx);
+    if (play.amount) live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（${duelName(i)}さん、${why}で+${play.amount}点。いま${duelName(0)}さん${duel.totals[0]}点、${duelName(1)}さん${duel.totals[1]}点。受けるときに「+${play.amount}点！」と元気に添える）` }] }], turnComplete: false } });
+  }
   if (next) {
     cue("round");
     sfx.gavel(speaker.ctx);

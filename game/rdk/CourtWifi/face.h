@@ -71,7 +71,7 @@ void drawFace(G& g, const Show& show, int side, uint8_t expression, uint32_t t, 
     g.drawJpg(back.data, back.size, 0, 0);
   }
   if (isJudge(show.kind)) {
-    png(g, ART_MOUTH[show.kind == 't' && t / 130 % 2 == 0], 132, 174);
+    png(g, ART_MOUTH[show.kind == 't' && t / 130 % 2 == 0], 127, 82);
   } else if (show.kind == 'n') {
     if (show.a < 10) digits(g, ART_BIG, show.a, 242, 14, 136);
     else digits(g, ART_BIG, show.a, 236, 56, 76, .62f);
@@ -86,5 +86,5 @@ void drawFace(G& g, const Show& show, int side, uint8_t expression, uint32_t t, 
   // 合図がないときも、たぬ吉の顔のまま（Mac の控えと同じ）。首は頭のモーターが向く
   (void)side;
   g.drawJpg(ART_IDLE.data, ART_IDLE.size, 0, 0);
-  png(g, ART_MOUTH[expression == 'W'], 132, 174);
+  png(g, ART_MOUTH[expression == 'W'], 127, 82);
 }

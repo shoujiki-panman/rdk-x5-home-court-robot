@@ -2,7 +2,9 @@
 // 絵は tools/robot-art.cjs がゲームのキャラクターから書き出す。本体は rdk/CourtWifi/face.h、Mac の控えは drawRobotFace が、同じ絵を並べる。
 export const ROBOT_RULES = `声だけの進行（ほかの決まりより優先する）:
 - 画面はない。「見て」「画面」「ボタン」「カメラに見せて」と言わない。
+- 開廷を宣言したら、ラウンド1の前に、原告さん・被告さんの順に「お名前は？」と名前だけを聞く（呼び名がもう決まっている人には聞かない）。名前を聞いたら、その名前で呼ぶ。
 - 次に話す人は、必ず名前で呼ぶ。
+- 点数の知らせ（「+10点」など）が来たら、受けの一言に点数を短く添える。
 - 各ラウンドで被告が答えたら、一言だけ受けて止まる。次の人に振らず、次のラウンドも始めない。点数の知らせが来たら、点数を読み上げてから次のラウンドを始める。
 - 最後の被告が答えたら「そこまで！」とだけ言って止まる。判決は裁判長が言う。`;
 
@@ -52,7 +54,7 @@ export function drawRobotFace(g, show, t) {
   };
   const digits = (set, value, cx, y, step, scale) => [...String(value)].forEach((d, i, all) => put(`${set}${d}.png`, cx - (step * all.length) / 2 + step * i, y, scale));
   put(`${{ n: `count${b}`, s: "score", r: `spin${b}`, w: `win${a}`, q: "quiet" }[kind] ?? "idle"}.jpg`, 0, 0);
-  if (kind === "t") put(`mouth${1 - (Math.floor(t / 130) % 2)}.png`, 132, 174);
+  if (kind === "t") put(`mouth${1 - (Math.floor(t / 130) % 2)}.png`, 127, 82);
   if (kind === "n") a < 10 ? digits("big", a, 242, 14, 136, 1) : digits("big", a, 236, 56, 76, 0.62);
   if (kind === "s") {
     digits("small", a, 72, 156, 42, 1);
