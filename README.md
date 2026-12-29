@@ -84,6 +84,7 @@ RDK_CAMERA_WIDTH=640 RDK_HOST=user@board RDK_ALIAS=known-host-name bash rdk/star
 python3 -m unittest tests/test_benchmark.py
 cd game
 node --test tests/*.test.mjs
+node --test live-tests/*.test.mjs   # the game in game/live, with the lawyer hints
 python3 -m unittest tests/test_*.py
 ROBOT=1 NODE_PATH=<playwright node_modules> node tests/gpt-live-e2e.cjs
 M5GFX=<M5GFX/src> bash tests/firmware/run.sh /tmp/faces
