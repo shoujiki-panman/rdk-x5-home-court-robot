@@ -346,6 +346,7 @@ function startEyes(gen) {
   const remind = text => live.send({clientContent:{turns:[{role:"user",parts:[{text}]}],turnComplete:true}});
   disconnectEyes = connectEyes(eyeKey, data => {
     if (chatting && data?.output === "wifi-ready") endChat();
+    robotLink(data?.output);
     if (gen !== courtGen || userClosed || judging || judged || adjourned || paused ||
         document.hidden || $("cam").style.display === "block") {
       rdkInfo("判定休止中"); cues.reset();
@@ -1792,6 +1793,24 @@ function phase(kind) {
   if (speaker) sfx.objection(speaker.ctx);
 }
 
+// 試合中にスタックちゃん本体との通信が切れたら、書記官がやさしく伝えてそのまま続け、戻ったら一言迎える
+let linkLostAt = null, linkTold = false;
+function robotLink(out) {
+  if (!robotOnly || !live || userClosed) return;
+  const now = performance.now();
+  if (out === "wifi-wait" || out === "wifi-ready") {
+    linkLostAt ??= now;
+    if (!linkTold && now - linkLostAt > 4000) {
+      linkTold = true;
+      const touch = out === "wifi-ready" ? "スタックちゃんの頭をタッチすると戻る" : "スタックちゃんの電源を一度切って入れ直してもらう";
+      live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（スタックちゃん本体が反応していない。ゲームは止めない。責めずにやさしく「あれ？ スタックちゃんがちょっとお休み中みたい」と言い、${touch}ようお願いする。その間も声で続けられると伝える。「直った」「戻った」と言われたら「おかえり！」と言って、今の番の続きから再開する）` }] }], turnComplete: !speaker?.busy } });
+    }
+  } else if (out === "wifi-on") {
+    if (linkTold) live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（スタックちゃん本体が戻った。「おかえり！」と一言だけ言って、今の番の続きから進める）" }] }], turnComplete: false } });
+    linkLostAt = null;
+    linkTold = false;
+  }
+}
 // 閉廷後の雑談（ロボット版）。「おしまい」「バイバイ」か、頭のタッチで終わる。長くても5分
 let chatting = false, chatTimer;
 const CHAT_END = /おしまい|お終い|バイバイ|ばいばい|もう終わり|もうおわり|またね/;
@@ -2346,9 +2365,22 @@ if (isLocal(location) && $("voicePick")) {
 var lobbyEyes = null;
 if (isLocal(location) && eyeKey && robotPick) {
   let idle = false, started = false;
+  let waitSince = null, toldWait = false;
   lobbyEyes = connectEyes(eyeKey, (data) => {
     if (started) return "center";
     const out = data?.output;
+    // つながらないときは、たぬ吉の声で何が起きているかを伝え、つながったら知らせる（12/29「イラつく」）
+    const now = performance.now();
+    if (out === "wifi-ready" || out === "wifi-on") {
+      if (toldWait) sayLocal("スタックちゃんとつながったよ！ 頭をタッチすると始まるよ。");
+      waitSince = null; toldWait = false;
+    } else {
+      waitSince ??= now;
+      if (!toldWait && now - waitSince > 20000) {
+        toldWait = true;
+        sayLocal(data ? "あれ？ スタックちゃんからお返事がないみたい。電源を一度切って入れ直してくれる？ つながったら教えるね。" : "カメラの箱と、まだつながっていないみたい。少し待ってね。");
+      }
+    }
     if (data && out !== "wifi-on") idle = true;
     if (out === "wifi-on" && idle) { started = true; $("open").click(); }
     else rdkInfo(!data ? "通信待ち" : out === "wifi-ready" ? "スタックちゃんの頭にタッチで開廷" : out === "wifi-on" ? "頭に一度タッチして解除してから、もう一度タッチで開廷" : "本体の応答待ち");

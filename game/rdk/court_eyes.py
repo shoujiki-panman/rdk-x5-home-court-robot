@@ -84,6 +84,23 @@ class CueRelay:
             self.publish(name)
 
 
+# 最後にゲームから届いた向きと表示。ゲームの画面が裏に回って問い合わせが遅くなっても、心拍は RDK が自分で送り続ける（12/29）
+last = {"side": "center", "face": None, "show": None, "at": float("-inf")}
+KEEP = 3.0  # ゲームから問い合わせが来なくなって、これだけたったら心拍も止める（ロボットは 1.2 秒で脱力）
+
+
+def keep_alive(gaze, now=None):
+    now = time.monotonic() if now is None else now
+    if now - last["at"] > KEEP:
+        return False
+    fresh = now - last["at"] < 1.0
+    if getattr(gaze, "shows", False):
+        gaze.send(last["side"], now, last["face"] if fresh else None, last["show"] if fresh else None)
+    else:
+        gaze.send(last["side"], now)
+    return True
+
+
 def handler(origin, key, vision, gaze, relay=None):
     relay = relay or CueRelay()
     class Handler(BaseHTTPRequestHandler):
@@ -147,6 +164,7 @@ def handler(origin, key, vision, gaze, relay=None):
                     side = "center"
             supports_faces = getattr(gaze, "expressions", False)
             supports_shows = getattr(gaze, "shows", False)
+            last.update(side=side, face=face, show=show, at=time.monotonic())
             if supports_shows:
                 gaze.send(side, time.monotonic(), face, show)
             elif supports_faces:
@@ -214,6 +232,8 @@ def main(wifi=None):
         start = now
         print("ROS message Hz", rates, "output", gaze.status, flush=True)
     node.create_timer(5., report)
+    if wifi:
+        node.create_timer(.1, lambda: keep_alive(gaze))
     try:
         with ThreadingHTTPServer(("127.0.0.1",8765), handler(origin,key,vision,gaze,relay)) as server:
             print(f"Private PC link: {origin}/#court-eyes={key}", flush=True)

@@ -223,7 +223,7 @@ printf '%s\n%s\n' "$ip" "$code" | RDK_HOST=$RDK RDK_ALIAS=192.168.128.10 RDK_KEY
    *) echo "  $line"; continue;;
   esac
   case "$line" in *"'body': 0.0"*) s="$s（カメラの映像が届いていません）";; esac
-  [ "$s" != "$last" ] && { echo "● $s"; last=$s; since=$(date +%s); }
-  case "$s" in スタックちゃんの返事待ち*) ;; *) continue;; esac; [ $(( $(date +%s) - since )) -gt 25 ] && { echo "✖ 25秒たっても返事がありません。スタックちゃんの電源を入れ直して、もう一度ダブルクリック"; since=$(date +%s); }
+  [ "$s" != "$last" ] && { echo "● $s"; last=$s; since=$(date +%s); told=; }
+  case "$s" in スタックちゃんの返事待ち*) ;; *) continue;; esac; [ $(( $(date +%s) - since )) -gt 25 ] && [ -z "$told" ] && { echo "● スタックちゃんの返事がありません。電源を一度切って入れ直すと、このまま続きます（このウィンドウは閉じないで）"; told=1; }
 done
 read -rp "ゲームが終わりました。Enter で閉じます" _

@@ -167,7 +167,11 @@ void loop(){
   }
   if(!online && WiFi.status()==WL_CONNECTED && udp.begin(48765)){
     online=true;
-    esp_fill_random(key,sizeof key);
+    // コードは一度決めたら覚えておく。電源を入れ直しても同じなので、ゲームを始め直さなくてよい（12/29）
+    if(settings.getBytes("key",key,sizeof key)!=sizeof key){
+      esp_fill_random(key,sizeof key);
+      settings.putBytes("key",key,sizeof key);
+    }
     paint(0);
   }
   if(M5StackChan.TouchSensor.wasPressed()){
