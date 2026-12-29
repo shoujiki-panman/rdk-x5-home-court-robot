@@ -467,7 +467,7 @@ async function openCourt(resume = false) {
       model,
       setup: {
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } } },
-        systemInstruction: { parts: [{ text: `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n\n${MC_STYLE}` }] },
+        systemInstruction: { parts: [{ text: `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n\n${MC_STYLE}\n\n${READINGS}` }] },
         tools: [{ functionDeclarations: [CALL_JUDGE, INVESTIGATE] }],
         inputAudioTranscription: {},
         outputAudioTranscription: {},
@@ -1098,9 +1098,12 @@ async function duoVoice(side) {
 //   12秒黙ったときか、「ヒント」「わからない」と言ったときだけ。1試合でひとり1回まで（12/29「毎回ポン子が入るのめんどくさい」）
 //   うまくつながらないときは、今までどおり書記官がヒントを出す
 const LAWYER_VOICE = { lawyerP: "Leda", lawyerD: "Fenrir" };
+// 12/29「ポン子なのにポンチ、原告の言い方が違う」：名前と役名は、この読みで必ず言う
+const READINGS = "読み方（必ずこの読みで言う）: 原告＝げんこく、被告＝ひこく、ポン子＝ぽんこ、コン太＝こんた、タヌ吉＝たぬきち、書記官＝しょきかん、裁判長＝さいばんちょう、弁護人＝べんごにん、判決＝はんけつ、開廷＝かいてい、閉廷＝へいてい。";
 const LAWYER_RULES = (id) => `あなたは、おうち裁判の${id === "lawyerP" ? "弁護人ポン子。原告の味方で、明るく元気な女の子" : "弁護人コン太。被告の味方で、ちょっと得意げなキツネの男の子"}。日本語だけで話す。
 知らせが届いたら、味方の人に、答えそのものは作らず、考えるきっかけになるヒントを一つだけ、こっそり耳打ちする。
-最初に「${id === "lawyerP" ? "ポン子" : "コン太"}だよ。」と一言名乗ってから、ヒントを20字くらいで。相手を責めない。それ以外は何も話さない。`;
+最初に「${id === "lawyerP" ? "ぽんこ" : "こんた"}だよ。」と一言名乗ってから、ヒントを20字くらいで。相手を責めない。それ以外は何も話さない。
+${READINGS}`;
 const lawyers = {}, lawyerHinted = new Set();
 // 試合が終わったら、弁護人の接続も閉じる
 setInterval(() => {
@@ -1160,6 +1163,16 @@ async function lawyerHint(i) {
     return false;
   }
 }
+// RDK のカメラが「悩んでいそうな顔」（眉が寄って口が止まっている）を見たときの入口。stack.js から呼ぶ（12/29）
+// 番の人で、3秒以上だれも話していなければ、12秒を待たずに味方の弁護人が耳打ちする
+window.__courtHelp = (seat) => {
+  if (!duel || duel.done || judging || judged || paused || npcTalking || speaker?.busy || seat !== duel.next) return false;
+  if (performance.now() - quietFrom < 3000 || quietCount) return false;
+  quietCount = 1;
+  quietFrom = performance.now();
+  lawyerHint(seat);
+  return true;
+};
 // だまっていても裁判を止めない。だれも話していない時間を数えて、書記官に声をかけさせる。
 //  ふたりで対戦：1回目はヒント、2回目はパスにして次の人へ（6手で必ず判決まで進む）
 //  ひとりで挑戦：声かけだけ（終わりは3分の時計が決める）
@@ -1634,7 +1647,34 @@ async function adjourn() {
   if (speaker) for (let i = 0; i < 3; i++) await sfx.gavel(speaker.ctx);
   beat?.stop();
   react("verdict");
-  await showTitle();
+  if (duel?.done) duoResult(); // ふたりで対戦は、終わったら結果の画面に切り替える（12/29）
+  else await showTitle();
+}
+// ふたりで対戦の結果画面：勝ち負け・合計点・ラウンドごとの点・ふたりのいちばん良かった一言
+function duoResult() {
+  const names = [duelName(0), duelName(1)], r = duel.result;
+  evt("result", `duo ${r}`);
+  const title = r < 0 ? "引き分け" : `${names[r]}の勝ち！`;
+  const rows = [1, 2, 3].map((round) => {
+    const [a, b] = [0, 1].map((i) => duel.plays.find((p) => p.round === round && p.side === i)?.amount ?? 0);
+    return `<div class="rq">${round === 3 ? "最終ラウンド ×2" : `ラウンド${round}`}：${esc(names[0])} ${a} - ${b} ${esc(names[1])}${a === b ? "（引き分け）" : `（${esc(names[a > b ? 0 : 1])}）`}</div>`;
+  }).join("");
+  const best = [0, 1].map((i) => duel.plays.filter((p) => p.side === i && p.line).sort((x, y) => y.amount - x.amount)[0]?.line ?? "");
+  $("result").innerHTML = `<div class="card">
+    <div class="rt display">${esc(title)}</div>
+    <div class="rs display">${esc(names[0])} ${duel.totals[0]} - ${duel.totals[1]} ${esc(names[1])}</div>
+    ${rows}
+    ${best.map((b, i) => (b ? `<div class="rb"><b>${esc(names[i])}さんの名言</b>「${esc(b.slice(0, 60))}」</div>` : "")).join("")}
+    <div class="rbtns"><button id="again" class="display gold"><span>もう一回！</span></button></div>
+    <button id="resultClose" class="mini">とじる</button></div>`;
+  $("result").classList.add("on");
+  if (speaker) sfx.fanfare(speaker.ctx);
+  $("resultClose").onclick = () => { $("result").classList.remove("on"); showTitle(); };
+  $("again").onclick = () => {
+    $("result").classList.remove("on");
+    closeCourt();
+    setTimeout(() => $("open").click(), 1700);
+  };
 }
 
 // 結果カード（ひとりで挑戦）：お題・勝ち負け・スコア・いちばん良かった一言・コーチの総評・コン太の一言

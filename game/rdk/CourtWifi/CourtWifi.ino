@@ -113,7 +113,7 @@ void receiveGaze(){
   int side=data[8]=='L'?-1:data[8]=='R'?1:0;
   if(armed && side!=target){
     target=side;
-    M5StackChan.Motion.moveX(-side*160,180);
+    M5StackChan.Motion.moveX(-side*260,180); // 左右に約26度
     if(!show.kind)paint(side);
   }
   data[8]=armed?1:0;
@@ -187,14 +187,18 @@ void loop(){
     }
     paint(0);
   }
+  // 12/29：頭のタッチを待たずに、署名つきの合図が届いていれば自分で首振り ON にする。
+  // 頭をタッチすると力を抜いて止まり（held）、もう一度タッチすると戻る。合図が 1.2 秒途切れても力を抜く
+  static bool held=false;
   if(M5StackChan.TouchSensor.wasPressed()){
-    if(armed)disarm();
-    else if(online && sequence && uint32_t(now-heartbeat)<550){
-      armed=true;
-      M5StackChan.Motion.setTorqueEnabled(true);
-      M5StackChan.Motion.moveX(0,180);
-      paint(0);
-    }
+    if(armed){held=true;disarm();}
+    else held=false;
+  }
+  if(!armed && !held && online && sequence && uint32_t(now-heartbeat)<550){
+    armed=true;
+    M5StackChan.Motion.setTorqueEnabled(true);
+    M5StackChan.Motion.moveX(0,180);
+    paint(0);
   }
   if(online)receiveGaze();
   if(!armed && uint32_t(now-lastPrompt)>1000){
