@@ -200,7 +200,7 @@ fi
 opts=("${base[@]}" -i "$key"); echo "  RDK：${RDK#*@}（パスワードなし）"
 
 say "6/6 カメラと AI を起動して、ゲームを開きます"
-pkill -f "[n]ode server.cjs" 2>/dev/null; pkill -f "[1]27.0.0.1:8765:127.0.0.1:8765" 2>/dev/null; sleep 1
+pkill -f "[u]ser-data-dir=$HOME/Developer/court-chrome" 2>/dev/null; pkill -f "[n]ode server.cjs" 2>/dev/null; pkill -f "[1]27.0.0.1:8765:127.0.0.1:8765" 2>/dev/null; sleep 1
 ssh "${opts[@]}" "$RDK" 'pkill -f "[c]ourt.launch.py"; pkill -x hobot_usb_cam; pkill -f "[o]bserve.py"; pkill -f "[c]ourt_eyes"; sleep 1; ls /dev/video* >/dev/null 2>&1 || echo NOCAM; pgrep -f "[l]ive_web.py" >/dev/null && echo LIVEWEB' > /tmp/court-pre.txt
 grep -q NOCAM /tmp/court-pre.txt && fail "RDK にカメラが見つかりません。USB-A に差し直して、もう一度ダブルクリック"
 grep -q LIVEWEB /tmp/court-pre.txt && fail "RDK で別のカメラのプログラムが動いています。RDK を再起動して、もう一度ダブルクリック"
