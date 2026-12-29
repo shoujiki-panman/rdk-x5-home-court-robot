@@ -109,15 +109,41 @@ if [ -z "$port" ]; then
   for i in $(seq 1 30); do sleep 1; port=$(findport); [ -n "$port" ] && { echo "  見つかりました：$port"; sleep 2; port=$(findport); break; }; done
 fi
 [ "$(printf '%s\n' "$port" | grep -c .)" -le 1 ] || fail "USB 機器はスタックちゃん1台だけにしてください：$(echo $port)"
-sum=$(cat game/rdk/CourtWifi/* | shasum | cut -c1-12)
+sum=$(cat game/rdk/CourtWifi/*.ino game/rdk/CourtWifi/*.h | shasum | cut -c1-12)
 if [ -z "$port" ]; then say "3/6 USB で見つからないので、スタックちゃんの書き換えは省きます（顔は前のまま。今の中身で続けます）"
 elif [ "$(cat "$build/flashed" 2>/dev/null)" != "$sum" ]; then
   say "3/6 スタックちゃんを書き換えます（1〜3分。USB を抜かないで）"
   command -v arduino-cli >/dev/null || fail "arduino-cli がありません。前に作った courtwifi.sh build を一度実行してください"
   fqbn=$(cat "$build/fqbn.txt" 2>/dev/null) || fail "ボード設定がありません。courtwifi.sh build を一度実行してください"
   arduino-cli compile --fqbn "$fqbn" --output-dir "$build" game/rdk/CourtWifi >/tmp/court-build.log 2>&1 || { tail -15 /tmp/court-build.log; fail "ビルドに失敗しました"; }
-  arduino-cli upload -p "$port" --fqbn "$fqbn" --input-dir "$build" >/tmp/court-upload.log 2>&1 || { tail -8 /tmp/court-upload.log; fail "書き込みに失敗しました。USB を挿し直して、もう一度ダブルクリック"; }
-  echo "$sum" > "$build/flashed"; echo "  書き込みました"; sleep 3
+  # 前に開いた court が、同じ USB をまだ読んでいることがある（12/29）。自分の古い読み取りだけ止める
+  for p in $(pgrep -f "court-addr.txt" 2>/dev/null); do [ "$p" != "$$" ] && kill "$p" 2>/dev/null; done
+  sleep 1
+  busy=$(lsof -t "$port" 2>/dev/null | head -3)
+  if [ -n "$busy" ]; then
+    echo "  USB を別のアプリが使っています：$(ps -o comm= -p $(echo $busy | tr ' ' ',') 2>/dev/null | xargs -n1 basename | sort -u | tr '\n' ' ')"
+    echo "  前に開いた court のウィンドウやシリアルモニタを閉じてください。閉じると続きます（30秒待ちます）"
+    for i in $(seq 1 30); do sleep 1; [ -z "$(lsof -t "$port" 2>/dev/null)" ] && break; done
+  fi
+  ok=
+  for try in 1 2; do
+    arduino-cli upload -p "$port" --fqbn "$fqbn" --input-dir "$build" >/tmp/court-upload.log 2>&1 && { ok=1; break; }
+    sleep 3; port=$(findport | head -1)
+  done
+  if [ -z "$ok" ]; then
+    tail -4 /tmp/court-upload.log
+    echo
+    echo "  自動では書き込みモードに入れませんでした。スタックちゃんの側面のリセットボタンを、緑のランプが点くまで（約3秒）長押ししてください"
+    echo "  書き込みモードになれば、そのまま続けます（60秒待ちます）"
+    for i in $(seq 1 30); do
+      sleep 2; port=$(findport | head -1); [ -n "$port" ] || continue
+      arduino-cli upload -p "$port" --fqbn "$fqbn" --input-dir "$build" >/tmp/court-upload.log 2>&1 && { ok=1; break; }
+    done
+    [ -n "$ok" ] || { tail -8 /tmp/court-upload.log; fail "書き込みに失敗しました。前に開いた court のウィンドウを全部閉じ、USB を挿し直して、もう一度"; }
+    echo "  書き込みました。スタックちゃんのリセットボタンを1回だけ短く押してください"
+    for i in $(seq 1 20); do sleep 1; port=$(findport | head -1); [ -n "$port" ] && break; done
+  fi
+  echo "$sum" > "$build/flashed"; echo "  書き込みました"; sleep 3; port=$(findport | head -1)
 else say "3/6 スタックちゃん：最新です"; fi
 
 addr=/tmp/court-addr.txt; rm -f "$addr"
