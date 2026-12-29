@@ -23,6 +23,15 @@ Final submission for Stage 3, 29 December 2026.
 
 [Stage 1](docs/stage1/README.md) · [Stage 2 proposal](docs/stage2/proposal.md) · [Roadmap](ROADMAP.md)
 
+## The game on the Mac (29 December)
+
+`scripts/court.command` opens the おうち裁判 that is live on the web (the 17 December release, in `game/live/`), unchanged. One file is added, `game/live/stack.js`, and it only reads what the page shows. It sends the result to StackChan through the RDK X5:
+
+- **Input from the RDK X5 camera:** which seat's mouth is moving. StackChan turns to that player.
+- **Output to StackChan:** the mouth moves while the clerk speaks, it reacts to 「異議あり！」 and 「静粛に！」, it smiles when points go up, and it shows the result picture at the verdict. It blinks while it waits.
+
+The screenless three-round version described below is kept in `game/public/`.
+
 ## How a trial works
 
 1. The plaintiff and the defendant speak once each per round: their side, a counter, and a deciding point worth double.

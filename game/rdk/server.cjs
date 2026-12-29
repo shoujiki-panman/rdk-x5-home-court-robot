@@ -5,7 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const host = "127.0.0.1:8899";
 const base = "https://ouchi-court.panman.workers.dev";
-const root = path.join(__dirname, "../public");
+// COURT_ROOT=../live：公開中のおうち裁判（12/17 配信版）そのものに、スタックちゃんの出口 stack.js を足したもの
+const root = path.join(__dirname, process.env.COURT_ROOT || "../public");
 const types = {css:"text/css",html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",
   jpg:"image/jpeg",png:"image/png",mp3:"audio/mpeg"};
 

@@ -214,7 +214,7 @@ COPYFILE_DISABLE=1 tar -cf - launch scripts/benchmark.py | ssh "${opts[@]}" "$RD
 ssh -tt "${opts[@]}" "$RDK" "bash -c 'source /opt/tros/humble/setup.bash && cd ~/court && exec ros2 launch ./launch/court.launch.py'" </dev/null >/tmp/court-board.log 2>&1 &
 board=$!
 sleep 8
-if [ -n "$norobot" ]; then echo "  開いた Chrome で「ふたりで対戦」を押すと始まります。RDK のカメラは使います。終わるときはこのウィンドウを閉じる"; else echo "  開いた Chrome は押さずに、スタックちゃんの頭をタッチすると開廷します。終わるときはこのウィンドウを閉じる"; fi
+if [ -n "$norobot" ]; then echo "  開いた Chrome で「ふたりで対戦」を押すと始まります。RDK のカメラは使います。終わるときはこのウィンドウを閉じる"; else echo "  開くのは公開中のおうち裁判そのものです。スタックちゃんの頭を1回タッチして首振りONにしてから、画面でゲームを選んでください。終わるときはこのウィンドウを閉じる"; fi
 last=; since=$(date +%s); rm -f /tmp/court-bench.started
 gazemode=wifi; [ -n "$norobot" ] && gazemode=off
 printf '%s\n%s\n' "$ip" "$code" | RDK_HOST=$RDK RDK_ALIAS=192.168.128.10 RDK_KEY=$key RDK_COURTGAZE=$gazemode RDK_CAMERA_WIDTH=640 caffeinate -dis bash game/rdk/start.sh 2>&1 | while IFS= read -r line; do

@@ -18,6 +18,7 @@ elif [[ "$port" != off && "$port" != pair && ! "$port" =~ ^/dev/tty(ACM|USB)[0-9
  exit 1
 fi
 ready=$(mktemp -d)
+if [[ "$port" == wifi ]]; then export COURT_ROOT=../live; fi
 node server.cjs "$ready/ok" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$ready/ok"; rmdir "$ready"' EXIT
@@ -48,7 +49,7 @@ exit \$result
  case "$line" in
  'Private PC link: http://127.0.0.1:8899/#court-eyes='*) link=${line#Private PC link: }
   if [[ "$port" == wifi ]]; then
-   open -na "Google Chrome" --args --user-data-dir="$HOME/Developer/court-chrome" --no-first-run --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --use-fake-ui-for-media-stream "${link%%#*}?stack#${link#*#}" || echo "$line"
+   open -na "Google Chrome" --args --user-data-dir="$HOME/Developer/court-chrome" --no-first-run --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --use-fake-ui-for-media-stream "${link%%#*}#${link#*#}" || echo "$line"
   else
    open -a "Google Chrome" "$link" || open "$link" || echo "$line"
   fi;;
