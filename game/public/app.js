@@ -381,7 +381,7 @@ function startEyes(gen) {
     mouthBusy = !!duel && !!data?.fresh?.face && ["moving", "open"].includes(data.mouths[duel.next]);
     stillSince = data?.fresh?.face && data.mouths.every((m) => m === "still") ? (stillSince ?? now) : null;
     // 詰まったら助け舟：考え込んだ顔で黙っていたら、時間切れのヒントより先に「ヒントいる？」と聞く
-    if (robotOnly && duel && !duel.done && !pace.hinted && !speaker.busy && !judging && data?.fresh?.face) {
+    if (robotFaceOn && duel && !duel.done && !pace.hinted && !speaker.busy && !judging && data?.fresh?.face) {
       const i = duel.next, quiet = now - pace.from;
       thinkFrames = data.frown?.[i] && data.mouths[i] === "still" && quiet > 1200 ? thinkFrames + 1 : 0;
       if (thinkFrames >= 12 && quiet >= 2500) {
@@ -453,13 +453,16 @@ function robotLook(look, data) {
   if (robotFacing !== null) look = DIRECTIONS[robotFacing] ?? "center"; // 判決と罰ゲームは、画面が向きを決める
   const face = $("stage").dataset.cue && data?.expressions && { face: ["order", "pass", "hurry"].includes(robotCue.cue) ? "wow" : "smile" };
   const next = data?.cues && robotCues.shift(); // 続けて出た合図も、1つずつ順に送る
-  const show = robotOnly && data?.shows && robotFace.at(performance.now(), robotTalking());
+  const show = robotFaceOn && data?.shows && robotFace.at(performance.now(), robotTalking());
   const led = data && "shows" in data && (robotFacing !== null || !duel.done);
   return next || face || show || led ? { look, ...next, ...face, ...(show && { show }), ...(led && { led }) } : look;
 }
 
 let robotPick = false;
-try { robotPick = isLocal(location) && (localStorage.getItem("court-robot") === "1" || new URLSearchParams(location.search).has("robot")); } catch {}
+// ?stack：画面版のゲームはそのまま。スタックちゃんは顔と首の出口、RDK はカメラの入力として足すだけ（12/29 本人「仕組みを変えすぎ」）
+const robotAttached = isLocal(location) && new URLSearchParams(location.search).has("stack");
+try { robotPick = !robotAttached && isLocal(location) && (localStorage.getItem("court-robot") === "1" || new URLSearchParams(location.search).has("robot")); } catch {}
+let robotFaceOn = false;
 // ロボット版（画面なし）。Mac には、大人用に「顔に出ているもの」の控えだけを映す
 let robotOnly = false, robotFacing = null, roundBreak = false, localTalk = false, robotTimer;
 // ロボット版：番の人が、口を閉じて眉を寄せた「考え込んだ顔」で黙っていたフレーム数（RDK X5 のカメラ）
@@ -471,9 +474,10 @@ const JAPANESE_ONLY = "言葉: 話すのは日本語だけ。英語やほかの�
 // 読み上げ（Mac の声・判決の声）は、読み間違えやすい語をひらがなにしてから渡す（12/29「原告さんの読み方が違う」）
 const READ = [["原告", "げんこく"], ["被告", "ひこく"], ["裁判長", "さいばんちょう"], ["書記官", "しょきかん"], ["判決", "はんけつ"], ["開廷", "かいてい"], ["閉廷", "へいてい"], ["静粛", "せいしゅく"], ["弁護人", "べんごにん"], ["論破", "ろんぱ"], ["罰ゲーム", "ばつゲーム"], ["勝訴", "しょうそ"], ["敗訴", "はいそ"]];
 const spoken = (text) => READ.reduce((t, [a, b]) => t.split(a).join(b), String(text ?? ""));
-const robotShow = (show, hold) => robotOnly && robotFace.put(show, performance.now(), hold);
+const robotShow = (show, hold) => robotFaceOn && robotFace.put(show, performance.now(), hold);
 function openRobot() {
   robotOnly = !!duel && robotPick;
+  robotFaceOn = !!duel && (robotPick || robotAttached);
   robotFacing = null;
   roundBreak = false;
   thinkFrames = 0;
@@ -616,7 +620,7 @@ async function openCourt(resume = false) {
     heat(0);
     if (gen !== courtGen || userClosed) return;
     const restart = resume && record.length ? `接続が切れたので再開します。これまでの法廷記録:\n${record.map((r) => `${r.who}: ${r.text}`).join("\n").slice(-3000)}\n続きから進めてください（開廷の宣言はしない）。${duel && !duel.done ? `いまはラウンド${duel.round}、次は${duelName(duel.next)}さん。` : ""}${judged ? "判決はもう出ています。" : ""}` : "開廷してください。";
-    const instructions = `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n${nameRule()}\n\n${MC_STYLE}${voice === "gemini" ? "" : `\n\n${duel ? PACE_RULES : WAIT_RULES}`}${duel && robotOnly ? `\n\n${ROBOT_RULES}` : ""}\n\n${JAPANESE_ONLY}`;
+    const instructions = `${mode === "solo" ? SOLO(topic, side, rivalInfo) : duelHost}\n${nameRule()}\n\n${MC_STYLE}${voice === "gemini" ? "" : `\n\n${duel ? PACE_RULES : WAIT_RULES}`}${duel && robotOnly ? `\n\n${ROBOT_RULES}` : ""}${robotOnly ? `\n\n${JAPANESE_ONLY}` : ""}`;
     const connect = (opts) => voice === "gpt"
       ? new GptLive({ open: (body) => api("/api/gpt-live", body), speaker, instructions, opening: restart, on: opts.on })
       : new Live(opts);
@@ -883,6 +887,7 @@ async function judge(call) {
       penaltyImg = api("/api/penalty-image", { id: v.punishment?.id, who: soloResult === "win" ? "rival" : "clerk" }).catch(() => null);
       api("/api/rival", { result: soloResult }).then((r) => (rivalInfo = { ...r, lastResult: soloResult })).catch(() => {});
     }
+    if (duel && !robotOnly) robotShow(`w${duel.result < 0 ? 2 : duel.result}`, 15000); // スタックちゃんにも勝ち負けの絵
     if (robotOnly) {
       await robotVerdict(v, names, drum);
       live.mute?.(false);
@@ -1269,15 +1274,11 @@ function duelUndo(seat) {
 function duelPlay(text) {
   if (!duel || duel.done || judged || !text) return;
   const i = duelSide(text), name = possibleName(text);
-  const seat = name && parties[i] === ["原告", "被告"][i] ? i : name && parties[1 - i] === ["原告", "被告"][1 - i] ? 1 - i : -1;
-  if (seat >= 0 && name !== parties[1 - seat]) {
-    parties[seat] = name;
+  if (name && parties[i] === ["原告", "被告"][i] && name !== parties[1 - i]) {
+    parties[i] = name;
     showParties();
     showDuelScore();
-    if (robotOnly) live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（${["原告", "被告"][seat]}の呼び名は${name}さんに決まった。${nameRule()}）` }] }], turnComplete: false } });
   }
-  // 名乗っただけ（「ゆうたです」）は1手に数えない
-  if (name && String(text).replace(/[\s、。！!？?]/g, "").length <= name.length + 6) return;
   if (needsHelp(text)) return;
   const photo = evidence.find((e) => !e.used && e.side === i);
   const play = duel.submit(i, text, parties[i], !!photo);
@@ -1378,10 +1379,8 @@ function keepOrder(seat, count) {
   motion("slam", 520);
   sfx.gavel(speaker.ctx);
   shout("静粛に！");
-  if (robotOnly) {
-    robotShow("q", 2000);
-    sayAs(quietVoice ?? Promise.resolve(null), "静粛に！", 0);
-  }
+  robotShow("q", 2000);
+  if (robotOnly) sayAs(quietVoice ?? Promise.resolve(null), "静粛に！", 0);
   if (count > 1) {
     duel.totals[turn] += 10;
     showDuelScore();
@@ -2402,7 +2401,7 @@ if (isLocal(location) && $("voicePick")) {
 }
 // ロボット版：「画面なし」なら、Chrome を押さずにスタックちゃんの頭タッチで「ふたりで対戦」を始める
 var lobbyEyes = null;
-if (isLocal(location) && eyeKey && robotPick) {
+if (isLocal(location) && eyeKey && (robotPick || robotAttached)) {
   let idle = false, started = false;
   let waitSince = null, toldWait = false;
   lobbyEyes = connectEyes(eyeKey, (data) => {
