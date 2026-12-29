@@ -92,10 +92,25 @@ open(h,'w').write(s); open(out+'/.face','w').write('tanukichi\n'); print('  た�
 PYB
 else say "2/6 顔：たぬ吉になっています"; fi
 
-port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -2)
-[ "$(printf '%s\n' "$port" | grep -c .)" -le 1 ] || fail "USB 機器はスタックちゃん1台だけにしてください"
+findport(){ ls /dev/cu.usbmodem* /dev/cu.usbserial* /dev/cu.wchusbserial* /dev/cu.SLAB_USBtoUART* 2>/dev/null | head -2; }
+# なぜ見えないかを1行で（Espressif 製の USB は idVendor 12346 = 0x303A）
+usbwhy(){
+  if ioreg -p IOUSB -l -w0 2>/dev/null | grep -q '"idVendor" = 12346'; then
+    echo "スタックちゃんは USB に見えていますが、通信口が出ていません。スタックちゃんの電源を一度切って入れ直してください"
+  else
+    echo "Mac から USB 機器としてスタックちゃんが見えません。充電専用のケーブルか、差し込み口の違い（スタックちゃん本体の USB-C に直接）を確かめてください"
+  fi
+}
+port=$(findport)
+if [ -z "$port" ]; then
+  say "3/6 USB のスタックちゃんを探しています"
+  echo "  $(usbwhy)"
+  echo "  ケーブルを替えたり差し直したりすると、そのまま続きます（30秒待ちます）"
+  for i in $(seq 1 30); do sleep 1; port=$(findport); [ -n "$port" ] && { echo "  見つかりました：$port"; sleep 2; port=$(findport); break; }; done
+fi
+[ "$(printf '%s\n' "$port" | grep -c .)" -le 1 ] || fail "USB 機器はスタックちゃん1台だけにしてください：$(echo $port)"
 sum=$(cat game/rdk/CourtWifi/* | shasum | cut -c1-12)
-if [ -z "$port" ]; then say "3/6 USB なし：スタックちゃんの書き換えは省きます（今の中身で続けます）"
+if [ -z "$port" ]; then say "3/6 USB で見つからないので、スタックちゃんの書き換えは省きます（顔は前のまま。今の中身で続けます）"
 elif [ "$(cat "$build/flashed" 2>/dev/null)" != "$sum" ]; then
   say "3/6 スタックちゃんを書き換えます（1〜3分。USB を抜かないで）"
   command -v arduino-cli >/dev/null || fail "arduino-cli がありません。前に作った courtwifi.sh build を一度実行してください"
