@@ -160,6 +160,19 @@ void loop(){
     show=Show();
     paint(target);
   }
+  // 待っている間のまばたき（合図の絵が出ていないとき、3〜5秒に一度、0.14秒だけ目を閉じる）
+  static uint32_t nextBlink=4000,blinkEnd=0;
+  if(armed && !show.kind){
+    auto& lcd=M5StackChan.Display();
+    if(!blinkEnd && now>nextBlink){
+      lcd.drawPng(ART_BLINK.data,ART_BLINK.size,104,44);
+      blinkEnd=now+140;
+    }else if(blinkEnd && now>blinkEnd){
+      blinkEnd=0;
+      nextBlink=now+3000+esp_random()%2000;
+      paint(target);
+    }
+  }else blinkEnd=0;
   // Only these two move by themselves. Everything else is drawn when it changes.
   if(armed && (show.kind=='t' || (show.kind=='r' && uint32_t(now-showStart)<6000)) && uint32_t(now-lastFrame)>60){
     lastFrame=now;
