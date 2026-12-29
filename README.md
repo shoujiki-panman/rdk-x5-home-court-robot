@@ -25,7 +25,7 @@ Final submission for Stage 3, 29 December 2026.
 
 ## The game on the Mac (29 December)
 
-`scripts/court.command` opens the おうち裁判 that is live on the web (the 17 December release, in `game/live/`), unchanged. One file is added, `game/live/stack.js`, and it only reads what the page shows. It sends the result to StackChan through the RDK X5:
+`scripts/court.command` opens the おうち裁判 that is live on the web (the 17 December release) with its three-round 「ふたりで対戦」 (ouchi-court `duo-three-rounds`), in `game/live/`, unchanged. One file is added, `game/live/stack.js`, and it only reads what the page shows. It sends the result to StackChan through the RDK X5:
 
 - **Input from the RDK X5 camera:** which seat's mouth is moving. StackChan turns to that player.
 - **Output to StackChan:** the mouth moves while the clerk speaks, it reacts to 「異議あり！」 and 「静粛に！」, it smiles when points go up, and it shows the result picture at the verdict. It blinks while it waits.

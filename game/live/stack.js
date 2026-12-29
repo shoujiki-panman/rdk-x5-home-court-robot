@@ -1,4 +1,4 @@
-// 公開中のおうち裁判（12/17 配信版）に、外から足すだけのロボット出口。ゲーム本体（app.js）は一行も変えない。
+// 公開中のおうち裁判（12/17 配信版）に3ラウンド勝負を足した版（ouchi-court duo-three-rounds）に、外から足すだけのロボット出口。ゲーム本体（app.js）は一行も変えない。
 //   入力：RDK X5 のカメラ（127.0.0.1:8765 の /eyes）。左右どちらの席の口が動いているか
 //   出力：スタックちゃんの首（話している人を向く）と顔（書記官が話すと口が動く・異議あり・判決の絵・点が入ると笑顔）
 // ゲームの様子は、画面の要素と、app.js が残す出来事の記録（window.__events）から読むだけ。
@@ -34,11 +34,28 @@ function badge() {
   return el;
 }
 
+// たぬ吉はスタックちゃんの中にいるので、画面には出さない（12/29 本人）
+if (key) {
+  const css = document.createElement("style");
+  css.textContent = `#seat-bailiff{display:none!important} #heroImg[src*="bailiff"]{visibility:hidden}`;
+  document.head.appendChild(css);
+}
+// 首の左右がスタックちゃんの置き方と逆なら、画面で F キーを押すと入れ替わる（覚えておく）
+let flip = localStorage.getItem("stack-flip") === "1";
+addEventListener("keydown", (e) => {
+  if (e.key !== "f" && e.key !== "F") return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  flip = !flip;
+  localStorage.setItem("stack-flip", flip ? "1" : "");
+});
+
 if (key) {
   let lastPts = null, look = "center", lookUntil = 0;
   connectEyes(key, (data) => {
     const now = performance.now();
     const talking = !!document.getElementById("hero")?.classList.contains("talk");
+    // スタックちゃんの口が動くのは、たぬ吉が話しているときだけ（ポン子やコン太のときは画面の絵が話す）
+    const clerk = talking && /bailiff/.test(document.getElementById("heroImg")?.src ?? "");
     // 点が入ったら、スタックちゃんが一瞬にっこり
     const pts = Number(document.getElementById("pts")?.textContent ?? 0);
     if (lastPts !== null && pts > lastPts) flash("smile", 600);
@@ -46,15 +63,15 @@ if (key) {
     // カメラで口が動いている席を向く。書記官が話しているときと、両方動いているときは真ん中
     if (data?.fresh?.face && !talking) {
       const moving = [0, 1].filter((i) => ["moving", "open"].includes(data.mouths[i]));
-      if (moving.length === 1) { look = moving[0] === 0 ? "left" : "right"; lookUntil = now + 1200; }
+      if (moving.length === 1) { look = (moving[0] === 0) !== flip ? "left" : "right"; lookUntil = now + 1500; }
     }
     if (talking || now > lookUntil) look = "center";
     const out = data?.output;
     const robot = { "wifi-wait": "返事待ち（電源を入れ直すとつながります）", "wifi-ready": "頭をタッチすると首振りON", "wifi-on": "首振りON" }[out] ?? "つなぎ中";
     const who = !data?.fresh?.face ? "顔を探しています" : look === "left" ? "左の人が話しています" : look === "right" ? "右の人が話しています" : `${data.faces ?? 0}人が見えています`;
-    badge().textContent = `スタックちゃん：${robot}　／　RDK カメラ：${who}`;
+    badge().textContent = `スタックちゃん：${robot}　／　RDK カメラ：${who}${flip ? "（左右入れ替え中）" : ""}　／　首の向きが逆なら F キー`;
     const msg = { look };
-    if (data?.shows) msg.show = show && now < showUntil ? show : talking ? "t" : "i";
+    if (data?.shows) msg.show = show && now < showUntil ? show : clerk ? "t" : "i";
     if (data?.expressions && face && now < faceUntil) msg.face = face;
     return msg;
   });
