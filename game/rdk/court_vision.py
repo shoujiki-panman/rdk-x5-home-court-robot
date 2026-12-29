@@ -54,6 +54,21 @@ class Mouth:
         self.track = None
         self.reference = None
         self.streak = 0
+        self.brow_base = []
+        self.frown = 0
+
+    def brows(self, pts):
+        # 眉が目に近づいた（しかめ面）かを、その人の最初の数フレームと比べる。目と眉は顔の上半分の点の高さで分ける
+        upper = sorted(y for x, y in pts if .15 < x < .85 and y < .55)
+        if len(upper) < 12:
+            return
+        k = max(3, len(upper)//3)
+        gap = statistics.median(upper[-k:]) - statistics.median(upper[:k])
+        if len(self.brow_base) < 8:
+            self.brow_base.append(gap)
+            return
+        base = statistics.median(self.brow_base)
+        self.frown = self.frown+1 if base > 0 and gap < base*.86 else 0
 
     def expression(self, pts):
         # Compare both outer mouth regions with their own initial vertical
@@ -82,6 +97,7 @@ class Mouth:
             self.__init__()
         self.track = track
         self.expression(pts)
+        self.brows(pts)
         while self.history and now-self.history[0][0] > .21:
             self.history.popleft()
         old = self.history[0][1] if self.history else None
@@ -221,6 +237,7 @@ class Vision:
             count=self.faces if self.last["face"] is not None and now-self.last["face"]<=.32 else 0
             return {"faces":count, "tracks":tracks,
                     "lift":[ok and m.streak>=3 for m,ok in zip(self.mouths,seen)],
+                    "frown":[ok and m.frown>=4 for m,ok in zip(self.mouths,seen)],
                     "frame":self.count["face"],"mouths": [m.read(now) for m in self.mouths],
                     "hold":[h.progress(now) for h in self.hands],
                     "arms":[h.up for h in self.hands], "hands": [h.read(now) for h in self.hands],

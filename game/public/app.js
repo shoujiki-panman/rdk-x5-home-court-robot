@@ -365,7 +365,7 @@ function startEyes(gen) {
     info.onclick=cues.conflict?()=>cues.reset():null;
     const robot=({"wifi-wait":"本体の応答待ち","wifi-ready":"Wi-Fi接続・頭にタッチ","wifi-on":"首振りON",usb:"USB送信",fault:"USBエラー"})[data?.output] || "画面のみ";
     const face=!data?.fresh.face?"顔待ち":cues.conflict?"着席後ここを押して再判定":seat>=0?
-      (mode==="solo"?callSeat(0):callSeat(seat))+" 発言中":lift>=0?(lift?"右":"左")+"の口角↑":
+      (mode==="solo"?callSeat(0):callSeat(seat))+" 発言中":data.frown?.some(Boolean)?callSeat(data.frown.indexOf(true))+" 考え込んだ顔":lift>=0?(lift?"右":"左")+"の口角↑":
       (data.faces??0)+"人検出";
 
 
@@ -373,6 +373,21 @@ function startEyes(gen) {
     // 番の子を向く。割り込んだ子には、注意する間だけ向く
     mouthBusy = !!duel && !!data?.fresh?.face && ["moving", "open"].includes(data.mouths[duel.next]);
     stillSince = data?.fresh?.face && data.mouths.every((m) => m === "still") ? (stillSince ?? now) : null;
+    // 詰まったら助け舟：考え込んだ顔で黙っていたら、時間切れのヒントより先に「ヒントいる？」と聞く
+    if (robotOnly && duel && !duel.done && !pace.hinted && !speaker.busy && !judging && data?.fresh?.face) {
+      const i = duel.next, quiet = now - pace.from;
+      thinkFrames = data.frown?.[i] && data.mouths[i] === "still" && quiet > 1200 ? thinkFrames + 1 : 0;
+      if (thinkFrames >= 12 && quiet >= 2500) {
+        thinkFrames = 0;
+        pace.hinted = true;
+        pace.from = now;
+        pace.extra = 0;
+        evt("think", i);
+        cue("hint");
+        const name = duelName(i);
+        cueClerk(`カメラで見ると、${name}さんが考え込んだ顔で止まっている。責めたり顔のことを言ったりせず、やさしく「${name}さん、ヒントいる？」と聞いて、答えは作らずヒントを一つだけ言う。ヒント案: ${duel.tip(i)}`);
+      }
+    } else thinkFrames = 0;
     if (duel && !duel.done && !speaker.busy && !judging) {
       const count = order.sample(seat, duel.next, now - pace.turnAt, now);
       if (count) keepOrder(1 - duel.next, count);
@@ -440,6 +455,8 @@ let robotPick = false;
 try { robotPick = isLocal(location) && (localStorage.getItem("court-robot") === "1" || new URLSearchParams(location.search).has("robot")); } catch {}
 // ロボット版（画面なし）。Mac には、大人用に「顔に出ているもの」の控えだけを映す
 let robotOnly = false, robotFacing = null, roundBreak = false, localTalk = false, robotTimer;
+// ロボット版：番の人が、口を閉じて眉を寄せた「考え込んだ顔」で黙っていたフレーム数（RDK X5 のカメラ）
+let thinkFrames = 0;
 const robotFace = new RobotFace();
 const robotTalking = () => localTalk || !!speaker?.busy;
 // 12/29 実機で途中から外国語を話した
@@ -449,6 +466,7 @@ function openRobot() {
   robotOnly = !!duel && robotPick;
   robotFacing = null;
   roundBreak = false;
+  thinkFrames = 0;
   robotFace.put(null, 0);
   clearInterval(robotTimer);
   $("robotPanel").hidden = !robotOnly;
@@ -1240,6 +1258,7 @@ function duelPlay(text) {
   const photo = evidence.find((e) => !e.used && e.side === i);
   const play = duel.submit(i, text, parties[i], !!photo);
   if (!play) return;
+
   if (photo && play.tags.some(([t]) => t === "証拠")) photo.used = true;
   lastCalled = -1; // 次の人が名前で呼ばれなくても、順番で席を決める
   pace.begin(performance.now());

@@ -17,7 +17,7 @@ Final submission for Stage 3, 29 December 2026.
 | Part | State |
 | --- | --- |
 | Three-round trial, scoring, thinking time, verdict, penalty | Works. Played end to end by an automatic test with a stand-in voice service and a stand-in RDK |
-| Judge's face and signed Wi-Fi link | Built and flashed on my K151 on 28 December. The robot answers signed packets from the RDK. A full trial with the robot after the [28 December fixes](docs/stage3/technical-guide.md#fixes-after-the-first-hardware-test-28-december) is **not yet recorded** |
+| Judge's face and signed Wi-Fi link | Built and flashed on my K151 on 28 December. The robot answers signed packets from the RDK. A full trial with the robot was played to the end on 29 December. The [changes after that run](docs/stage3/technical-guide.md#changes-after-the-second-hardware-run-29-december) were checked by the automatic tests only |
 | Body and face models on the RDK X5 | Both run on the BPU at 15 results/s, CPU 11.9 %, BPU 6.7 % ([benchmark](docs/stage3/benchmark.md), 28 December, not yet during a trial) |
 | Setup | StackChan (K151) stands on the table on its own. The RDK X5 and its USB camera stand apart, between the players at face height. The printed body and the judge's chair are not part of this version |
 
@@ -26,7 +26,7 @@ Final submission for Stage 3, 29 December 2026.
 ## How a trial works
 
 1. The plaintiff and the defendant speak once each per round: their side, a counter, and a deciding point worth double.
-2. A silent player gets a hint after 6 s and passes after 8 s more. Any speech restarts the clock. "Wait" (「待って」) adds 15 s.
+2. A silent player gets a hint after 6 s and passes after 8 s more. Any speech restarts the clock. "Wait" (「待って」) adds 15 s. If the camera sees the player whose turn it is stay quiet with knitted brows, the clerk asks 「ヒントいる？」 sooner and gives one hint. The face is compared only with that player's own first frames and is never commented on.
 3. If the other player's **mouth moves while a voice is heard**, the judge turns to them and calls 「静粛に！」. The first time is a warning. After that, the player who was interrupted gets 10 points. When the camera is not sure, nobody is penalised.
 4. After six turns the judge reads the score and the verdict, and picks a silly, harmless penalty.
 

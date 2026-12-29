@@ -12,7 +12,7 @@
 
 Home Court Robot is a tabletop judge for small family arguments. Two players tell their sides in a three-round speed trial. Without a judge, the louder player wins. So the robot has one job that changes the game: it keeps the turns.
 
-An RDK X5 watches both players and runs two models on its BPU at the same time: body and face detection, and 106 face landmarks. It combines the movement of each mouth with the sound in the room to tell who is speaking. StackChan is the judge. It turns to the player whose turn it is, counts down the last five seconds of thinking time, and calls 「静粛に！」 (order!) when the other player talks over them. When the camera is not sure, nobody is penalised. After six turns it reads the score, gives a verdict and picks a silly penalty.
+An RDK X5 watches both players and runs two models on its BPU at the same time: body and face detection, and 106 face landmarks. It combines the movement of each mouth with the sound in the room to tell who is speaking. StackChan is the judge. It turns to the player whose turn it is, counts down the last five seconds of thinking time, and calls 「静粛に！」 (order!) when the other player talks over them. When the camera is not sure, nobody is penalised. The same face landmarks also notice when the player whose turn it is goes quiet with knitted brows. Then the clerk gently asks 「ヒントいる？」 and gives one hint, before the usual thinking time runs out. The face is compared only with that player's own first frames and is never commented on. After six turns it reads the score, gives a verdict and picks a silly penalty.
 
 There is no screen on the table, and camera images never leave the RDK.
 

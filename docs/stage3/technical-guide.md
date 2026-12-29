@@ -47,6 +47,7 @@ A voice alone does not say who spoke. A moving mouth alone may be a smile.
 - An interruption must last 0.45 s, must not fall within 1.5 s of a change of turn, and is never judged while the judge is speaking.
 - Noise with both mouths still does not restart the thinking clock.
 - Cues expire quickly: 0.32 s for a face, 0.65 s for a stream. Old results never move the robot.
+- **A stuck player gets help.** For each face, the RDK compares the gap between the brows and the eyes with that face's own first 8 frames. When the gap shrinks by 14 % for 4 frames in a row, the snapshot marks the seat as `frown`. If the player whose turn it is has a still mouth, has been quiet for 2.5 s and keeps that look for about 1.2 s, the clerk asks 「ヒントいる？」 and gives one hint, before the 6 s hint. Expressions never change the score and the clerk never mentions them (`game/rdk/court_vision.py`, `game/public/app.js`).
 
 ## Setup and calibration
 
@@ -86,7 +87,20 @@ What was verified on the hardware, and what was not:
 | Both BPU models running on the RDK X5 | Done, 15 results/s each |
 | Robot answers a signed packet from the RDK | Done |
 | Late-reply fix | Tested against a stand-in robot that answers 0.2 to 0.5 s late |
-| Full trial with the robot turning and showing the face | Not recorded before the deadline |
+| Full trial with the robot turning and showing the face | Played to the end on 29 December |
+
+## Changes after the second hardware run (29 December)
+
+The game ran to the end with the robot, and the run showed what the screenless version had lost compared with the screen version. These were changed, and checked by the automatic tests only:
+
+- The face shows the whole tanukichi, and it stays on the screen between cues.
+- Each scored turn shows both totals on StackChan, plays the coin sound and lets the clerk add the points ("+10点！").
+- The clerk asks both names before round 1. A name alone is not counted as a turn.
+- The clerk sums up each point (「つまり〇〇さんは〜ってことだね！」) before asking the other player how they will answer.
+- After the verdict, Ponko gives each player one tip for next time.
+- Every voice session is told to speak only Japanese.
+- The camera offers a hint to a stuck player, as described under [Matching sound and vision](#matching-sound-and-vision).
+- Recognising evidence objects is still not in this version.
 
 ## Safety
 
