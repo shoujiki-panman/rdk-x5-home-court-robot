@@ -778,7 +778,7 @@ function heat(add) {
   beat?.faster(80 + heatVal * 0.9);
   beat?.level(heatVal >= 60 ? 1 : heatVal >= 30 || arguing ? 0.5 : 0);
   const next = heatVal >= 60 ? "hot" : heatVal <= 25 ? "calm" : tempo;
-  if (next !== tempo && live) {
+  if (next !== tempo && live && !duel) { // ふたりで対戦では、音楽だけ盛り上げて、書記官の進め方は変えない
     tempo = next;
     live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: tempo === "hot" ? "（議論が白熱してきました。テンポを上げて！速く短く熱く回してください）" : "（少し落ち着きました。ゆっくりやさしい進行に戻してください）" }] }], turnComplete: false } });
   }
@@ -1047,14 +1047,25 @@ function duelPlay(text) {
     showParties();
     showDuelScore();
   }
-  if (needsHelp(text)) return;
+  if (needsHelp(text)) {
+    if (i === duel.next) lawyerHint(i);
+    return;
+  }
   const photo = evidence.find((e) => e.dataUrl && !e.used && e.side === i);
   const play = duel.submit(i, text, parties[i], !!photo);
   if (!play) return;
   if (photo && play.tags.some(([t]) => t === "証拠")) photo.used = true;
   lastCalled = -1; // 次の人が名前で呼ばれなくても、順番で席を決める
   showDuelScore();
-  if (play.amount > 0) duoVoice(i);
+  // 音楽も試合に合わせて盛り上げる（点が入るたび・ラウンドが変わるたび）
+  if (play.amount) heat(Math.min(30, 6 + play.amount / 2));
+  if (duel.plays.length % 2 === 0) heat(15);
+  // ラウンドが終わったら、そのラウンドで多く点を取った側の弁護人だけが一言（同点ならなし）
+  if (duel.plays.length % 2 === 0) {
+    const [a, b] = duel.plays.slice(-2), gain = [0, 0];
+    for (const p of [a, b]) gain[p.side] += p.amount;
+    if (gain[0] !== gain[1]) duoVoice(gain[0] > gain[1] ? 0 : 1);
+  }
   const why = play.repeat ? "同じ理由は0点" : play.skip ? "パス" : play.tags.map(([t]) => t).join("・");
   const points = why ? `${duelName(i)}　${why}${play.amount ? ` +${play.amount}` : ""}` : `${duelName(i)}　理由を足すと得点！`;
   if (duel.done) {
@@ -1084,7 +1095,8 @@ async function duoVoice(side) {
 }
 // ふたりで対戦で詰まったときは、書記官（中立）ではなく、その人の味方の弁護人がヒントを耳打ちする（12/29）
 //   原告にはポン子、被告にはコン太。それぞれ別の声の Gemini Live を開いて、その場でヒントを考えて話す
-//   1ラウンドにひとり1回まで。うまくつながらないときは、今までどおり書記官がヒントを出す
+//   12秒黙ったときか、「ヒント」「わからない」と言ったときだけ。1試合でひとり1回まで（12/29「毎回ポン子が入るのめんどくさい」）
+//   うまくつながらないときは、今までどおり書記官がヒントを出す
 const LAWYER_VOICE = { lawyerP: "Leda", lawyerD: "Fenrir" };
 const LAWYER_RULES = (id) => `あなたは、おうち裁判の${id === "lawyerP" ? "弁護人ポン子。原告の味方で、明るく元気な女の子" : "弁護人コン太。被告の味方で、ちょっと得意げなキツネの男の子"}。日本語だけで話す。
 知らせが届いたら、味方の人に、答えそのものは作らず、考えるきっかけになるヒントを一つだけ、こっそり耳打ちする。
@@ -1133,8 +1145,8 @@ function lawyerSession(id, gen) {
 }
 async function lawyerHint(i) {
   const id = i === 0 ? "lawyerP" : "lawyerD", gen = courtGen, name = duelName(i);
-  const key = `${gen}-${duel.round}-${i}`;
-  if (lawyerHinted.has(key)) return true; // このラウンドはもう耳打ちした。書記官もヒントは出さない
+  const key = `${gen}-${i}`;
+  if (lawyerHinted.has(key)) return true; // この試合ではもう耳打ちした（ひとり1回まで）。書記官もヒントは出さない
   lawyerHinted.add(key);
   try {
     const h = await lawyerSession(id, gen);
@@ -1152,7 +1164,7 @@ async function lawyerHint(i) {
 //  ふたりで対戦：1回目はヒント、2回目はパスにして次の人へ（6手で必ず判決まで進む）
 //  ひとりで挑戦：声かけだけ（終わりは3分の時計が決める）
 let quietFrom = 0, quietCount = 0, voiceAt = -Infinity, quietTimer;
-const QUIET = { duelHint: 6000, duelPass: 8000, solo: 12000, unanswered: 5000 };
+const QUIET = { duelHint: 12000, duelPass: 8000, solo: 12000, unanswered: 5000 };
 const cueClerk = (text) => live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（${text}）` }] }], turnComplete: true } });
 function resetQuiet(wait = 0) {
   quietFrom = performance.now() + wait;

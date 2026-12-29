@@ -25,7 +25,7 @@ Final submission for Stage 3, 29 December 2026.
 
 ## The game on the Mac (29 December)
 
-`scripts/court.command` opens おうち裁判 as it is live on the web (the 17 December release) with the three-round 「ふたりで対戦」 of ouchi-court `duo-three-rounds`, in `game/live/`. The one change to the game: when a player scores in 「ふたりで対戦」, Ponko (plaintiff) or Kon-ta (defendant) answers with the same recorded voice as in 「ひとりで挑戦」. When a player stays quiet for 6 s, the hint comes from their own lawyer instead of the neutral clerk: Ponko or Kon-ta, each a separate Gemini Live session with its own voice, makes up one hint on the spot, once per round, and StackChan turns to that player.
+`scripts/court.command` opens おうち裁判 as it is live on the web (the 17 December release) with the three-round 「ふたりで対戦」 of ouchi-court `duo-three-rounds`, in `game/live/`. The one change to the game: the lawyers of 「ひとりで挑戦」 also appear in 「ふたりで対戦」, as described next. When a player stays quiet for 12 s or asks for a hint, the hint comes from their own lawyer instead of the neutral clerk: Ponko or Kon-ta, each a separate Gemini Live session with its own voice, makes up one hint on the spot, once per player per game, and StackChan turns to that player. Only the lawyer of the side that won a round says a recorded line. Every real statement scores at least 5 points, and the music speeds up with the points and the rounds.
 
 - **Input from the RDK X5 camera:** which seat's mouth is moving. StackChan turns to that player.
 - **Output to StackChan:** the mouth moves while the clerk speaks, it reacts to 「異議あり！」 and 「静粛に！」, it smiles when points go up, and it shows the result picture at the verdict. It blinks while it waits.

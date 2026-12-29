@@ -107,7 +107,9 @@ export class Duel {
     const own=this.plays.filter(p=>p.side===i&&p.line).map(p=>core(p.line));
     const other=this.plays.findLast(p=>p.side!==i&&p.line)?.line||"";
     const repeat=!skip&&own.includes(core(line));
-    const tags=skip||repeat?[]:moves(line,other,own,photo);
+    const found=skip||repeat?[]:moves(line,other,own,photo);
+    // 言い分を言えたら、理由がなくても少しは点が入る（12/29「点数も入らない」）
+    const tags=found.length||skip||repeat?found:[["発言",5]];
     const round=this.round, amount=tags.reduce((v,[,n])=>v+n,0)*(round===3?2:1);
     const play={side:i,round,line,tags,amount,repeat,skip};
     this.totals[i]+=amount;

@@ -147,7 +147,7 @@ test("duo is a three-round match that ends by itself after six turns",async()=>{
 // 12/29：詰まったときのヒントは、書記官ではなく、その人の味方の弁護人（原告はポン子、被告はコン太）が別の Live で出す
 const flush=()=>new Promise(r=>setImmediate(r));
 async function lawyerReady(sockets,n){await flush();const s=sockets[n];if(s&&!s.ready){s.ready=true;await s.on.ready();}await flush();return s;}
-test("a silent duo still reaches the verdict: the player's own lawyer hints first, then pass",async()=>{
+test("a silent duo still reaches the verdict: the player's own lawyer hints once per game after 12 s, then pass",async()=>{
   const {scene,start,sockets}=fixture();
   await start();await sockets[0].on.ready();
   const sent=sockets[0].sent, d=()=>scene.window.duel();
@@ -156,11 +156,14 @@ test("a silent duo still reaches the verdict: the player's own lawyer hints firs
   after(3000);assert.equal(sent.length,base);
   let t=0;
   for(let turn=0;turn<6;turn++){
-    const seat=d().next, clerk=sent.length;
-    after(t+=6100);assert.equal(d().plays.length,turn);
+    const seat=d().next, clerk=sent.length, before=sockets[1+seat]?.sent.length??0;
+    after(t+=6100);assert.equal(sent.length,clerk,"no hint after only 6 s");
+    after(t+=6000);assert.equal(d().plays.length,turn);
     const lawyer=await lawyerReady(sockets,1+seat);
     assert.ok(lawyer,"the lawyer's own session opens");
-    assert.match(JSON.stringify(lawyer.sent.at(-1)),/ヒント/);
+    // 1試合でひとり1回まで：最初の2手だけ耳打ちし、そのあとは黙ってパスへ
+    assert.equal(lawyer.sent.length,before+(turn<2?1:0));
+    if(turn<2)assert.match(JSON.stringify(lawyer.sent.at(-1)),/ヒント/);
     assert.equal(sent.length,clerk,"the clerk gives no hint");
     after(t+=8100);assert.equal(d().plays.length,turn+1);
     if(turn<5)assert.match(JSON.stringify(sent.at(-1)),/パス/);
@@ -173,7 +176,7 @@ test("the clerk hints only when the lawyer cannot connect",async()=>{
   const {scene,start,sockets}=fixture({failLawyer:true});
   await start();await sockets[0].on.ready();
   const sent=sockets[0].sent, n=sent.length;
-  scene.window.quiet(6100);
+  scene.window.quiet(12100);
   await flush();await flush();
   assert.equal(sockets.length,1);
   assert.equal(sent.length,n+1);
@@ -209,9 +212,27 @@ test("silence help resumes after the evidence camera closes",async()=>{
   assert.equal(sockets[0].sent.length,n);
   assert.equal(sockets.length,1);
   vm.runInNewContext("hideCamera()",scene);
-  scene.window.quiet(6100);
+  scene.window.quiet(12100);
   const lawyer=await lawyerReady(sockets,1);
   assert.ok(lawyer);
   assert.equal(lawyer.sent.length,1);
   assert.equal(sockets[0].sent.length,n);
+});
+
+test("a player who asks for a hint gets their lawyer's whisper at once",async()=>{
+  const {scene,start,sockets}=fixture();
+  await start();await sockets[0].on.ready();
+  sockets[0].on.heard("ヒントちょうだい");
+  scene.window.quiet(5100);
+  const lawyer=await lawyerReady(sockets,1);
+  assert.ok(lawyer);
+  assert.match(JSON.stringify(lawyer.sent.at(-1)),/ヒント/);
+  assert.equal(scene.window.duel().plays.length,0);
+});
+test("every real statement scores a little, a pass scores nothing",async()=>{
+  const {Duel}=await import("../live/duel.js");
+  const d=new Duel();
+  assert.equal(d.submit(0,"弟が私のプリンを勝手に食べた","原告").amount,5);
+  assert.equal(d.submit(1,"食べてないよ","被告").amount,5);
+  assert.equal(d.submit(0,"パス","原告").amount,0);
 });
