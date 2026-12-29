@@ -19,7 +19,7 @@ Final submission for Stage 3, 29 December 2026.
 | Three-round trial, scoring, thinking time, verdict, penalty | Works. Played end to end by an automatic test with a stand-in voice service and a stand-in RDK |
 | Judge's face and signed Wi-Fi link | Built and flashed on my K151 on 28 December. The robot answers signed packets from the RDK. A full trial with the robot after the [28 December fixes](docs/stage3/technical-guide.md#fixes-after-the-first-hardware-test-28-december) is **not yet recorded** |
 | Body and face models on the RDK X5 | Both run on the BPU at 15 results/s, CPU 11.9 %, BPU 6.7 % ([benchmark](docs/stage3/benchmark.md), 28 December, not yet during a trial) |
-| Judge's chair moved by the neck servos | Cues are published on ROS 2. The mechanism is not built |
+| Setup | StackChan (K151) stands on the table on its own. The RDK X5 and its USB camera stand apart, between the players at face height. The printed body and the judge's chair are not part of this version |
 
 [Stage 1](docs/stage1/README.md) · [Stage 2 proposal](docs/stage2/proposal.md) · [Roadmap](ROADMAP.md)
 
@@ -34,7 +34,7 @@ Remove the robot and the game changes: nobody keeps the turns.
 
 ## Quick Start
 
-You need an RDK X5 (RDK OS 3.5.0, TogetheROS.Bot Humble), a USB camera, a Mac with Node.js 22 and Chrome, and optionally an M5Stack StackChan (K151). The Mac runs the dialogue and sound, out of the players' sight.
+You need an RDK X5 (RDK OS 3.5.0, TogetheROS.Bot Humble), a USB camera, a Mac with Node.js 22 and Chrome, and optionally an M5Stack StackChan (K151). StackChan stands on the table on its own and needs only Wi-Fi. Place the RDK X5 and the camera apart from it, between the players at face height. The Mac runs the dialogue and sound, out of the players' sight.
 
 **Try it with only a Mac.** Tick 「画面なし（スタックちゃんだけ）で遊ぶ」 on the title page, then press 「ふたりで対戦」. The page shows what the robot's face would show.
 

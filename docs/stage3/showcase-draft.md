@@ -22,7 +22,7 @@ There is no screen on the table, and camera images never leave the RDK.
 - **AI models on the BPU:** `multitask_body_head_face_hand_kps_960x544`, `faceLandmark106pts`
 - **BPU evidence and performance:** both models run on the BPU at the same time, 15 results/s each; body model inference median 9.0 ms (p95 14.0 ms); CPU 11.9 %, BPU 6.7 % over 60 s on 28 December, measured with the camera running but not yet during a trial ([benchmark](https://github.com/shoujiki-panman/rdk-x5-home-court-robot/blob/main/docs/stage3/benchmark.md))
 - **Sensor fusion:** mouth movement from the camera with voice level from the microphone; both must agree for 0.45 s
-- **Sensors and actuators:** USB camera, microphone, StackChan (K151) head motor, display and touch sensor
+- **Sensors and actuators:** USB camera on the RDK X5, standing apart between the players; microphone on the Mac; StackChan (K151) on the table on its own, with its head motor, display and touch sensor
 - **ROS 2:** camera, codec, two inference nodes and `court_eyes`; game cues on `/court/judge_cue`
 
 ## Links and Evidence
@@ -34,7 +34,7 @@ There is no screen on the table, and camera images never leave the RDK.
 
 ## Known Limitations and Safety
 
-A full trial with the robot turning and showing the face was not recorded before the deadline; see the technical guide for what was verified on the hardware. The robot is limp until its head is touched. Another touch, or 1.2 s without a signed command, releases the motors. Only the head turns, 16° to each side. The dialogue needs the internet and speaks Japanese. The Stage 2 plan changed: the judge no longer walks, and recognising objects as evidence is not in this version.
+A full trial with the robot turning and showing the face was not recorded before the deadline; see the technical guide for what was verified on the hardware. The robot is limp until its head is touched. Another touch, or 1.2 s without a signed command, releases the motors. Only the head turns, 16° to each side. The dialogue needs the internet and speaks Japanese. The Stage 2 plan changed: the judge no longer walks, the printed body and the judge's chair are not in this version, and recognising objects as evidence is not in this version.
 
 ---
 

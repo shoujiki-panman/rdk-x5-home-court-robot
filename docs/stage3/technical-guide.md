@@ -18,7 +18,7 @@ flowchart LR
     EYES <-->|"states only, over SSH"| GAME
     GAME <-->|"speech and text"| CLOUD["Voice AI, verdict text"]
     EYES -->|"signed UDP: side and face"| BOT["StackChan<br/>head and display"]
-    CUE -.->|"planned"| CHAIR["Judge's chair"]
+    CUE -.->|"later"| CHAIR["Judge's chair (not in this version)"]
 ```
 
 Two BPU models run at the same time for the whole trial, while the CPU matches their results with the sound level from the Mac.
@@ -32,7 +32,7 @@ Two BPU models run at the same time for the whole trial, while the CPU matches t
 | `/image`, `/hbmem_img` | camera image, shared-memory NV12 | camera → models |
 | `/hobot_mono2d_body_detection` | `ai_msgs/msg/PerceptionTargets` | body model → face model, `court_eyes` |
 | `/hobot_face_landmarks_detection` | `ai_msgs/msg/PerceptionTargets` | face model → `court_eyes` |
-| `/court/judge_cue` | `std_msgs/msg/String`: `hint`, `hurry`, `order`, `pass`, `round`, `verdict`, `dance` | `court_eyes` → the future chair |
+| `/court/judge_cue` | `std_msgs/msg/String`: `hint`, `hurry`, `order`, `pass`, `round`, `verdict`, `dance` | `court_eyes` → a later chair; nothing subscribes in this version |
 | `POST 127.0.0.1:8765/eyes` | JSON, about 10 times a second, one-time key and fixed origin | game ↔ `court_eyes`, through the SSH tunnel |
 | UDP 48765 | 25 or 30 bytes with a truncated HMAC-SHA256 tag and a rising sequence number | `court_eyes` → StackChan |
 
@@ -50,7 +50,7 @@ A voice alone does not say who spoke. A moving mouth alone may be a smile.
 
 ## Setup and calibration
 
-1. Place the camera between the players at face height. As seen by the camera, the plaintiff is on the left and the defendant on the right. Keep the middle of the picture empty.
+1. StackChan stands on the table on its own; it needs only power and Wi-Fi. The RDK X5 and the USB camera stand apart from it. Place the camera between the players at face height. As seen by the camera, the plaintiff is on the left and the defendant on the right. Keep the middle of the picture empty.
 2. Set `RDK_CAMERA_WIDTH` to the width of the image (640 for this launch file). The two seats split at half of it. A wrong value puts the border in the wrong place.
 3. Press 「ふたりで対戦」 and check the line at the bottom of the page: it should report two faces.
 4. Let each player speak in turn. The line should name the right seat. If the seats are swapped, swap the players.
@@ -105,7 +105,7 @@ What was verified on the hardware, and what was not:
 - Both faces must stay in view and be at least 48 pixels wide.
 - The dialogue needs the internet. If the voice service drops, the Mac says so aloud and the trial can be resumed.
 - The game speaks Japanese only.
-- **Changed from the Stage 2 plan:** the judge no longer walks during the deliberation. Its job is now to keep the turns, because that changes how the game is played. Recognising an object as evidence with YOLO11n is not part of this version.
+- **Changed from the Stage 2 plan:** the judge no longer walks during the deliberation, and the 3D-printed body and the judge's chair could not be finished in time, so StackChan stands on the table on its own. Its job is now to keep the turns, because that changes how the game is played. Recognising an object as evidence with YOLO11n is not part of this version.
 
 ## Recovery
 

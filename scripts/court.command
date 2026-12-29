@@ -93,9 +93,10 @@ PYB
 else say "2/6 顔：たぬ吉になっています"; fi
 
 port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -2)
-[ "$(printf '%s\n' "$port" | grep -c .)" = 1 ] || fail "スタックちゃんを USB で Mac につないでください（USB 機器は1台だけ）"
+[ "$(printf '%s\n' "$port" | grep -c .)" -le 1 ] || fail "USB 機器はスタックちゃん1台だけにしてください"
 sum=$(cat game/rdk/CourtWifi/* | shasum | cut -c1-12)
-if [ "$(cat "$build/flashed" 2>/dev/null)" != "$sum" ]; then
+if [ -z "$port" ]; then say "3/6 USB なし：スタックちゃんの書き換えは省きます（今の中身で続けます）"
+elif [ "$(cat "$build/flashed" 2>/dev/null)" != "$sum" ]; then
   say "3/6 スタックちゃんを書き換えます（1〜3分。USB を抜かないで）"
   command -v arduino-cli >/dev/null || fail "arduino-cli がありません。前に作った courtwifi.sh build を一度実行してください"
   fqbn=$(cat "$build/fqbn.txt" 2>/dev/null) || fail "ボード設定がありません。courtwifi.sh build を一度実行してください"
@@ -104,8 +105,15 @@ if [ "$(cat "$build/flashed" 2>/dev/null)" != "$sum" ]; then
   echo "$sum" > "$build/flashed"; echo "  書き込みました"; sleep 3
 else say "3/6 スタックちゃん：最新です"; fi
 
-say "4/6 スタックちゃんの IP とコードを USB から読み取り"
 addr=/tmp/court-addr.txt; rm -f "$addr"
+reader=
+if [ -z "$port" ]; then
+  say "4/6 スタックちゃんの画面に出ている IP と16桁を入れてください（USB でつなぐと入力は要りません）"
+  read -rp "IP > " ip; read -rp "16桁 > " code
+  [[ "$ip" =~ ^[0-9.]+$ && "$code" =~ ^[a-fA-F0-9]{16}$ ]] || fail "IP か16桁を確認してください"
+  printf '%s %s\n' "$ip" "$code" > "$addr"
+else
+say "4/6 スタックちゃんの IP とコードを USB から読み取り"
 python3 - "$port" "$addr" <<'PYC' &
 import os,sys,termios,tty,select
 fd=os.open(sys.argv[1],os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK); tty.setraw(fd)
@@ -124,6 +132,7 @@ while True:
                 open(sys.argv[2]+'.tmp','w').write(l.split(' ',1)[1]); os.replace(sys.argv[2]+'.tmp',sys.argv[2])
 PYC
 reader=$!
+fi
 board=
 cleanup(){ kill $reader $board 2>/dev/null; [ -n "$key" ] && ssh "${opts[@]}" "$RDK" 'pkill -f "[c]ourt.launch.py"; pkill -f "[o]bserve.py"' 2>/dev/null; }
 trap cleanup EXIT
