@@ -98,7 +98,9 @@ The game ran to the end with the robot, and the run showed what the screenless v
 - The clerk asks both names before round 1. A name alone is not counted as a turn.
 - The clerk sums up each point (「つまり〇〇さんは〜ってことだね！」) before asking the other player how they will answer.
 - After the verdict, Ponko gives each player one tip for next time.
-- Every voice session is told to speak only Japanese.
+- Every voice session is told to speak only Japanese, and gets the readings of court words (原告＝げんこく and so on). Text read by the Mac voice and the judge's voice is converted to hiragana first.
+- A touch on the head or 「とめて」 pauses the trial; the next touch resumes it. The clerk keeps each line to about 20 characters and stays quiet during a player's turn.
+- The RDK sends heartbeats itself every 0.1 s while the game has asked in the last 3 s, so a game window behind other windows no longer drops the link. StackChan keeps its code across restarts.
 - After the verdict the voice session stays open for a playful chat with tanukichi. 「おしまい」, 「バイバイ」, a touch on the head, or 5 minutes ends it.
 - The camera offers a hint to a stuck player, as described under [Matching sound and vision](#matching-sound-and-vision).
 - Recognising evidence objects is still not in this version.

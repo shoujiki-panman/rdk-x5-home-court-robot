@@ -227,6 +227,7 @@ function jiggleSeats() {
 const WEAK = /(勝手に|わざと|先に|ずっと|全部|絶対|いつも|だって|ちょっとだけ|知らなかった|してない|やってない|〇〇のせい)/g;
 function flyStatement(text) {
   const t = text.trim();
+  if (robotOnly && !chatting && /^(?:とめて|止めて|ストップ|一時停止|ちょっと休憩|きゅうけい|休憩)/.test(t.replace(/[、。！!\s]/g, ""))) return void robotPause(true, "とめたよ。");
   if (chatting && CHAT_END.test(t)) {
     live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（雑談はおしまい。「またね！」とだけ言う）" }] }], turnComplete: true } });
     return endChat();
@@ -1285,9 +1286,11 @@ function duelPlay(text) {
   else if (robotOnly) {
     robotShow(pointsShow(...duel.totals), 2500);
     if (play.amount && speaker) sfx.coin(speaker.ctx);
+    if (play.amount) { heat(10 + play.amount); speaker?.clip(play.amount >= 4 ? "crowd/oo.mp3" : "crowd/ee.mp3", 0.4); }
     if (play.amount) live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（${duelName(i)}さん、${why}で+${play.amount}点。いま${duelName(0)}さん${duel.totals[0]}点、${duelName(1)}さん${duel.totals[1]}点。受けるときに「+${play.amount}点！」と元気に添える）` }] }], turnComplete: false } });
   }
   if (next) {
+    if (robotOnly) heat(20);
     cue("round");
     sfx.gavel(speaker.ctx);
   }
@@ -1797,16 +1800,37 @@ function phase(kind) {
 }
 
 // 試合中にスタックちゃん本体との通信が切れたら、書記官がやさしく伝えてそのまま続け、戻ったら一言迎える
-let linkLostAt = null, linkTold = false;
+let linkLostAt = null, linkTold = false, linkOut = null, readySince = null;
+// ロボット版の一時停止：試合中に頭をタッチするか「とめて」で止まり、もう一度タッチで続きから
+function robotPause(on, why = "") {
+  if (!robotOnly || !live || userClosed || judging || chatting || paused === on) return;
+  togglePause();
+  if (on) sayLocal(`${why}ちょっと休憩ね。スタックちゃんの頭をタッチすると、続きから始めるよ。`); // 再開の一言は書記官が言う
+}
 function robotLink(out) {
-  if (!robotOnly || !live || userClosed) return;
-  const now = performance.now();
-  if (out === "wifi-wait" || out === "wifi-ready") {
+  if (!robotOnly || !live || userClosed || !out) return;
+  const now = performance.now(), before = linkOut;
+  linkOut = out;
+  // 止まっている間：頭のタッチ（どちら向きの切り替えでも）で続きから
+  if (paused) {
+    if (before && before !== out && (out === "wifi-on" || before === "wifi-on")) robotPause(false);
+    return;
+  }
+  // 首振り ON から外れた＝試合中に頭をタッチした。一瞬の取りこぼしで止めないよう、0.3秒続いたら止める
+  if (out === "wifi-ready") {
+    if (before === "wifi-on") readySince = now;
+    if (readySince !== null && now - readySince > 300 && duel && !duel.done) {
+      readySince = null;
+      return robotPause(true);
+    }
+    return;
+  }
+  readySince = null;
+  if (out === "wifi-wait") {
     linkLostAt ??= now;
     if (!linkTold && now - linkLostAt > 4000) {
       linkTold = true;
-      const touch = out === "wifi-ready" ? "スタックちゃんの頭をタッチすると戻る" : "スタックちゃんの電源を一度切って入れ直してもらう";
-      live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（スタックちゃん本体が反応していない。ゲームは止めない。責めずにやさしく「あれ？ スタックちゃんがちょっとお休み中みたい」と言い、${touch}ようお願いする。その間も声で続けられると伝える。「直った」「戻った」と言われたら「おかえり！」と言って、今の番の続きから再開する）` }] }], turnComplete: !speaker?.busy } });
+      live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（スタックちゃん本体が反応していない。ゲームは止めない。責めずにやさしく「あれ？ スタックちゃんがちょっとお休み中みたい」と言い、スタックちゃんの電源を一度切って入れ直してもらうようお願いする。その間も声で続けられると伝える。「直った」「戻った」と言われたら「おかえり！」と言って、今の番の続きから再開する）" }] }], turnComplete: !speaker?.busy } });
     }
   } else if (out === "wifi-on") {
     if (linkTold) live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（スタックちゃん本体が戻った。「おかえり！」と一言だけ言って、今の番の続きから進める）" }] }], turnComplete: false } });
