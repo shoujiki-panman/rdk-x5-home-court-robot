@@ -148,11 +148,17 @@ else say "3/6 スタックちゃん：最新です"; fi
 
 addr=/tmp/court-addr.txt; rm -f "$addr"
 reader=
+norobot=
 if [ -z "$port" ]; then
   say "4/6 スタックちゃんの画面に出ている IP と16桁を入れてください（USB でつなぐと入力は要りません）"
-  read -rp "IP > " ip; read -rp "16桁 > " code
-  [[ "$ip" =~ ^[0-9.]+$ && "$code" =~ ^[a-fA-F0-9]{16}$ ]] || fail "IP か16桁を確認してください"
-  printf '%s %s\n' "$ip" "$code" > "$addr"
+  echo "  スタックちゃんなしで、画面とカメラだけで遊ぶときは、何も入れずに Enter"
+  read -rp "IP > " ip
+  if [ -z "$ip" ]; then norobot=1; printf 'none none\n' > "$addr"
+  else
+    read -rp "16桁 > " code
+    [[ "$ip" =~ ^[0-9.]+$ && "$code" =~ ^[a-fA-F0-9]{16}$ ]] || fail "IP か16桁を確認してください"
+    printf '%s %s\n' "$ip" "$code" > "$addr"
+  fi
 else
 say "4/6 スタックちゃんの IP とコードを USB から読み取り"
 python3 - "$port" "$addr" <<'PYC' &
@@ -179,7 +185,7 @@ cleanup(){ kill $reader $board 2>/dev/null; [ -n "$key" ] && ssh "${opts[@]}" "$
 trap cleanup EXIT
 for i in $(seq 1 40); do [ -s "$addr" ] && break; sleep 1; done
 [ -s "$addr" ] || fail "スタックちゃんから IP が届きません。Wi-Fi 設定中なら setup_wifi.py を。そうでなければ電源を入れ直して、もう一度ダブルクリック"
-read -r ip code < "$addr"; echo "  スタックちゃん：$ip"
+read -r ip code < "$addr"; [ -n "$norobot" ] && echo "  スタックちゃん：なし（Chrome の画面で遊びます）" || echo "  スタックちゃん：$ip"
 
 say "5/6 RDK に接続"
 RDK=
@@ -208,9 +214,10 @@ COPYFILE_DISABLE=1 tar -cf - launch scripts/benchmark.py | ssh "${opts[@]}" "$RD
 ssh -tt "${opts[@]}" "$RDK" "bash -c 'source /opt/tros/humble/setup.bash && cd ~/court && exec ros2 launch ./launch/court.launch.py'" </dev/null >/tmp/court-board.log 2>&1 &
 board=$!
 sleep 8
-echo "  開いた Chrome は押さずに、スタックちゃんの頭をタッチすると開廷します。終わるときはこのウィンドウを閉じる"
+if [ -n "$norobot" ]; then echo "  開いた Chrome で「ふたりで対戦」を押すと始まります。RDK のカメラは使います。終わるときはこのウィンドウを閉じる"; else echo "  開いた Chrome は押さずに、スタックちゃんの頭をタッチすると開廷します。終わるときはこのウィンドウを閉じる"; fi
 last=; since=$(date +%s); rm -f /tmp/court-bench.started
-printf '%s\n%s\n' "$ip" "$code" | RDK_HOST=$RDK RDK_ALIAS=192.168.128.10 RDK_KEY=$key RDK_COURTGAZE=wifi RDK_CAMERA_WIDTH=640 caffeinate -dis bash game/rdk/start.sh 2>&1 | while IFS= read -r line; do
+gazemode=wifi; [ -n "$norobot" ] && gazemode=off
+printf '%s\n%s\n' "$ip" "$code" | RDK_HOST=$RDK RDK_ALIAS=192.168.128.10 RDK_KEY=$key RDK_COURTGAZE=$gazemode RDK_CAMERA_WIDTH=640 caffeinate -dis bash game/rdk/start.sh 2>&1 | while IFS= read -r line; do
   case "$line" in
    *"output wifi-wait"*) s="スタックちゃんの返事待ち";;
    *"output wifi-ready"*) s="スタックちゃんとつながりました。頭をタッチすると開廷";;
