@@ -513,7 +513,10 @@ async function sayAs(voiceP, text, wait = 8000) {
 }
 let quietVoice = null; // 「静粛に！」は待たせられないので、開廷のときに用意しておく
 
+// 通信が切れたら、2回までは自動でつなぎ直す（12/29「通信が切れたと言われた」）
+let autoResumes = 0;
 async function openCourt(resume = false) {
+  if (!resume) autoResumes = 0;
   $("intro").classList.add("hide");
   $("topics").style.display="none";
   document.body.classList.add("inCourt");
@@ -758,8 +761,17 @@ async function openCourt(resume = false) {
           closeEyes();
           if (userClosed) return status("閉廷しました");
           beat?.loud(false);
-          if (robotOnly && !judged) sayLocal("通信が切れました。おとなの人を呼んでね。");
-          status(`接続が切れました（${e?.code ?? ""} ${e?.reason ?? ""}）。「再開する」で続きから始められます。`, true);
+          const why = `${e?.code ?? ""} ${e?.reason ?? ""}`.trim();
+          evt("live", `closed ${why}`);
+          if (!judged && autoResumes < 2) {
+            autoResumes++;
+            status(`接続が切れたので、つなぎ直しています（${why}）`, true);
+            if (robotOnly) sayLocal("あれ、声の通信が切れちゃった。いまつなぎ直すから、ちょっと待ってね。");
+            setTimeout(() => gen === courtGen && !userClosed && openCourt(true), 1500);
+            return;
+          }
+          if (robotOnly && !judged) sayLocal("ごめんね、声の通信がつながらないみたい。おとなの人に、画面の理由を見てもらってね。");
+          status(`接続が切れました（${why}）。「再開する」で続きから始められます。`, true);
           $("resume").style.display = "inline-block";
         },
         error: (m) => status(m, true),
