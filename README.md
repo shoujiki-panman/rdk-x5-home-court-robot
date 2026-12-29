@@ -25,7 +25,7 @@ Final submission for Stage 3, 29 December 2026.
 
 ## The game on the Mac (29 December)
 
-`scripts/court.command` opens おうち裁判 as it was played in October and November 2026 (ouchi-court `main`, commit `0c63090`, 19 November), in `game/live/`, unchanged.
+`scripts/court.command` opens おうち裁判 exactly as it is live on the web (ouchi-court `5d9737e`, the 17 December release), in `game/live/`, unchanged.
 
 - **Input from the RDK X5 camera:** which seat's mouth is moving. StackChan turns to that player.
 - **Output to StackChan:** the mouth moves while the clerk speaks, it reacts to 「異議あり！」 and 「静粛に！」, it smiles when points go up, and it shows the result picture at the verdict. It blinks while it waits.
