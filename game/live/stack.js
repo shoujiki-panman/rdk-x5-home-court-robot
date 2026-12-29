@@ -6,7 +6,7 @@ import { connectEyes } from "./court-eyes.js";
 
 const key = new URLSearchParams(location.hash.slice(1)).get("court-eyes");
 const seen = [];
-let face = null, faceUntil = 0, show = null, showUntil = 0;
+let face = null, faceUntil = 0, show = null, showUntil = 0, hintSeat = -1, hintUntil = 0;
 const put = (s, ms) => { show = s; showUntil = performance.now() + ms; };
 const flash = (f, ms = 500) => { face = f; faceUntil = performance.now() + ms; };
 
@@ -17,6 +17,9 @@ if (!new URLSearchParams(location.search).has("debug")) {
     if (e.kind === "shout") {
       flash("wow", 700);
       if (/静粛/.test(e.text)) put("q", 2000);
+    } else if (e.kind === "stage" && /^lawyer[PD]:/.test(e.text)) {
+      // 味方の弁護人が耳打ちするときは、その人のほうを向く
+      hintSeat = e.text.startsWith("lawyerP") ? 0 : 1; hintUntil = performance.now() + 5000;
     } else if (e.kind === "stamp") {
       put(/勝訴/.test(e.text) ? "w0" : /敗訴/.test(e.text) ? "w1" : "w2", 9000);
     }
@@ -66,6 +69,7 @@ if (key) {
       if (moving.length === 1) { look = (moving[0] === 0) !== flip ? "left" : "right"; lookUntil = now + 1500; }
     }
     if (talking || now > lookUntil) look = "center";
+    if (now < hintUntil && hintSeat >= 0) look = (hintSeat === 0) !== flip ? "left" : "right";
     const out = data?.output;
     const robot = { "wifi-wait": "返事待ち（電源を入れ直すとつながります）", "wifi-ready": "頭をタッチすると首振りON", "wifi-on": "首振りON" }[out] ?? "つなぎ中";
     const who = !data?.fresh?.face ? "顔を探しています" : look === "left" ? "左の人が話しています" : look === "right" ? "右の人が話しています" : `${data.faces ?? 0}人が見えています`;

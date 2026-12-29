@@ -1082,6 +1082,72 @@ async function duoVoice(side) {
     onStage(id, NPC_LINES[id][key], { fresh: true });
   } catch {}
 }
+// ふたりで対戦で詰まったときは、書記官（中立）ではなく、その人の味方の弁護人がヒントを耳打ちする（12/29）
+//   原告にはポン子、被告にはコン太。それぞれ別の声の Gemini Live を開いて、その場でヒントを考えて話す
+//   1ラウンドにひとり1回まで。うまくつながらないときは、今までどおり書記官がヒントを出す
+const LAWYER_VOICE = { lawyerP: "Leda", lawyerD: "Fenrir" };
+const LAWYER_RULES = (id) => `あなたは、おうち裁判の${id === "lawyerP" ? "弁護人ポン子。原告の味方で、明るく元気な女の子" : "弁護人コン太。被告の味方で、ちょっと得意げなキツネの男の子"}。日本語だけで話す。
+知らせが届いたら、味方の人に、答えそのものは作らず、考えるきっかけになるヒントを一つだけ、こっそり耳打ちする。
+最初に「${id === "lawyerP" ? "ポン子" : "コン太"}だよ。」と一言名乗ってから、ヒントを20字くらいで。相手を責めない。それ以外は何も話さない。`;
+const lawyers = {}, lawyerHinted = new Set();
+// 試合が終わったら、弁護人の接続も閉じる
+setInterval(() => {
+  for (const [id, h] of Object.entries(lawyers)) if (h.gen !== courtGen || userClosed || judged) { try { h.live?.close(); } catch {} delete lawyers[id]; }
+}, 2000);
+function lawyerSession(id, gen) {
+  if (lawyers[id]?.gen === gen) return lawyers[id].ready;
+  const h = { gen };
+  h.ready = (async () => {
+    const { token, model } = await api("/api/token");
+    return await new Promise((resolve, reject) => {
+      const fail = setTimeout(() => reject(new Error("timeout")), 8000);
+      h.live = new Live({
+        token, model,
+        setup: {
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: LAWYER_VOICE[id] } } } },
+          systemInstruction: { parts: [{ text: LAWYER_RULES(id) }] },
+          outputAudioTranscription: {},
+        },
+        on: {
+          ready: () => { clearTimeout(fail); resolve(h); },
+          audio: (b64) => {
+            if (gen !== courtGen || userClosed) return false;
+            npcTalking = true;
+            talk(true);
+            speaker.play(b64);
+          },
+          said: (t) => { h.text = (h.text ?? "") + t; onStage(id, h.text); },
+          turnComplete: () => {
+            const end = () => (speaker?.busy ? setTimeout(end, 150) : (npcTalking = false, talk(false), resetQuiet()));
+            end();
+          },
+          closed: () => { if (lawyers[id] === h) delete lawyers[id]; },
+          error: () => {},
+        },
+      });
+    });
+  })();
+  lawyers[id] = h;
+  h.ready.catch(() => { if (lawyers[id] === h) delete lawyers[id]; });
+  return h.ready;
+}
+async function lawyerHint(i) {
+  const id = i === 0 ? "lawyerP" : "lawyerD", gen = courtGen, name = duelName(i);
+  const key = `${gen}-${duel.round}-${i}`;
+  if (lawyerHinted.has(key)) return true; // このラウンドはもう耳打ちした。書記官もヒントは出さない
+  lawyerHinted.add(key);
+  try {
+    const h = await lawyerSession(id, gen);
+    if (gen !== courtGen || userClosed || duel?.done) return true;
+    const other = duel.plays.findLast((p) => p.side !== i && p.line)?.line ?? "";
+    h.text = "";
+    onStage(id, `${id === "lawyerP" ? "ポン子" : "コン太"}が${name}さんに耳打ち中…`, { fresh: true });
+    h.live.send({ clientContent: { turns: [{ role: "user", parts: [{ text: `（ラウンド${duel.round}「${duel.label}」。味方は${name}さん。${other ? `相手は「${other.slice(0, 80)}」と言った。` : ""}${name}さんが考え込んで黙っている。ヒントの種: ${duel.tip(i)}）` }] }], turnComplete: true } });
+    return true;
+  } catch {
+    return false;
+  }
+}
 // だまっていても裁判を止めない。だれも話していない時間を数えて、書記官に声をかけさせる。
 //  ふたりで対戦：1回目はヒント、2回目はパスにして次の人へ（6手で必ず判決まで進む）
 //  ひとりで挑戦：声かけだけ（終わりは3分の時計が決める）
@@ -1118,7 +1184,8 @@ function quietCheck(now = performance.now()) {
     cueClerk(arguing ? "子どもがだまっています。考えるヒントを1つだけ短く言って、もう一度聞いてください" : "返事がありません。待たずに次の段取りへ進めてください");
   } else if (!quietCount) {
     quietCount = 1;
-    cueClerk(`${duelName(duel.next)}さんが考え中。答えは作らず、ヒントを一つだけ言ってもう一度振って。ヒント案: ${duel.tip(duel.next)}`);
+    const seat = duel.next, clerkHint = () => cueClerk(`${duelName(seat)}さんが考え中。答えは作らず、ヒントを一つだけ言ってもう一度振って。ヒント案: ${duel.tip(seat)}`);
+    lawyerHint(seat).then((ok) => { if (!ok && duel && !duel.done && duel.next === seat) clerkHint(); });
   } else {
     const skipped = duelName(duel.next);
     quietCount = 0;
