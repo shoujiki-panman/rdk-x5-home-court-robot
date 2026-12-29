@@ -29,6 +29,7 @@ Final submission for Stage 3, 29 December 2026.
 2. A silent player gets a hint after 6 s and passes after 8 s more. Any speech restarts the clock. "Wait" (「待って」) adds 15 s. If the camera sees the player whose turn it is stay quiet with knitted brows, the clerk asks 「ヒントいる？」 sooner and gives one hint. The face is compared only with that player's own first frames and is never commented on.
 3. If the other player's **mouth moves while a voice is heard**, the judge turns to them and calls 「静粛に！」. The first time is a warning. After that, the player who was interrupted gets 10 points. When the camera is not sure, nobody is penalised.
 4. After six turns the judge reads the score and the verdict, and picks a silly, harmless penalty.
+5. After 「これにて閉廷！」 the clerk stays for a playful chat in Japanese. 「おしまい」, 「バイバイ」 or a touch on the head ends it, and it ends by itself after 5 minutes.
 
 Remove the robot and the game changes: nobody keeps the turns.
 

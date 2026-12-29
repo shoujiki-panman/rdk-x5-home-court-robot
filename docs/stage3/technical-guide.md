@@ -99,6 +99,7 @@ The game ran to the end with the robot, and the run showed what the screenless v
 - The clerk sums up each point (「つまり〇〇さんは〜ってことだね！」) before asking the other player how they will answer.
 - After the verdict, Ponko gives each player one tip for next time.
 - Every voice session is told to speak only Japanese.
+- After the verdict the voice session stays open for a playful chat with tanukichi. 「おしまい」, 「バイバイ」, a touch on the head, or 5 minutes ends it.
 - The camera offers a hint to a stuck player, as described under [Matching sound and vision](#matching-sound-and-vision).
 - Recognising evidence objects is still not in this version.
 

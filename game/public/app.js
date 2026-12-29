@@ -227,6 +227,10 @@ function jiggleSeats() {
 const WEAK = /(勝手に|わざと|先に|ずっと|全部|絶対|いつも|だって|ちょっとだけ|知らなかった|してない|やってない|〇〇のせい)/g;
 function flyStatement(text) {
   const t = text.trim();
+  if (chatting && CHAT_END.test(t)) {
+    live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（雑談はおしまい。「またね！」とだけ言う）" }] }], turnComplete: true } });
+    return endChat();
+  }
   if (t.length < 4) return;
   lastStatement = t;
   if (/^(?:名前は|呼び名は|名前が違|名前を訂正)/.test(t)) return;
@@ -341,6 +345,7 @@ function startEyes(gen) {
   const order = new Order();
   const remind = text => live.send({clientContent:{turns:[{role:"user",parts:[{text}]}],turnComplete:true}});
   disconnectEyes = connectEyes(eyeKey, data => {
+    if (chatting && data?.output === "wifi-ready") endChat();
     if (gen !== courtGen || userClosed || judging || judged || adjourned || paused ||
         document.hidden || $("cam").style.display === "block") {
       rdkInfo("判定休止中"); cues.reset();
@@ -510,6 +515,8 @@ async function openCourt(resume = false) {
   $("changeName").textContent=mode==="solo"?"名前の変更":"原告の名前";
   closeEyes();
   userClosed = false;
+  chatting = false;
+  clearTimeout(chatTimer);
   const gen = ++courtGen;
   $("hearingTitle").textContent=mode==="solo"?"ひとりで挑戦":"ふたりで対戦";
   if (!resume) {
@@ -1785,13 +1792,36 @@ function phase(kind) {
   if (speaker) sfx.objection(speaker.ctx);
 }
 
+// 閉廷後の雑談（ロボット版）。「おしまい」「バイバイ」か、頭のタッチで終わる。長くても5分
+let chatting = false, chatTimer;
+const CHAT_END = /おしまい|お終い|バイバイ|ばいばい|もう終わり|もうおわり|またね/;
+function startChat() {
+  const gen = courtGen;
+  chatting = true;
+  clearTimeout(chatTimer);
+  chatTimer = setTimeout(() => gen === courtGen && endChat(), 5 * 60 * 1000);
+  setTimeout(() => {
+    if (gen !== courtGen || userClosed || !chatting) return;
+    live?.send({ clientContent: { turns: [{ role: "user", parts: [{ text: "（ここからは閉廷後の雑談タイム。ゲームではないので、採点・判決・罰ゲームの話は蒸し返さない。書記官タヌ吉として、二人と日本語で自由に楽しくおしゃべりする。タヌ吉はお茶目で好奇心いっぱい、ちょっとドジ。相手の話には「えーっ！」「すごーい！」と大げさに驚いたり喜んだりし、ときどき自分のドジ話や軽い冗談を言う。一回の返事は1〜2文と短くして、最後に質問を一つ返す。ほかの作品のキャラクターの名前・口ぐせ・決めゼリフはまねしない。始めに「閉廷したけど、ちょっとおしゃべりしよう！」と一言だけ言って待つ。「おしまい」「バイバイ」と言われたら「またね！」とだけ言う。）" }] }], turnComplete: false } });
+  }, 1500);
+}
+function endChat() {
+  if (!chatting) return;
+  chatting = false;
+  clearTimeout(chatTimer);
+  closeEyes();
+  closeAfterSpeech(6000);
+}
 // 閉廷！：叫び＋木槌3回＋紙吹雪
 let adjourned = false;
 async function adjourn() {
   if (adjourned) return;
   adjourned = true;
-  closeEyes();
-  closeAfterSpeech(6000); // 「これにて閉廷」を言い終えたら、マイクと Live を閉じる（ふたりで対戦も）
+  if (robotOnly) startChat(); // ロボット版は閉廷のあとも、たぬ吉と雑談できる（12/29 本人案）
+  else {
+    closeEyes();
+    closeAfterSpeech(6000); // 「これにて閉廷」を言い終えたら、マイクと Live を閉じる（ふたりで対戦も）
+  }
   step("closed");
   shout("閉廷！");
   for (let i = 0; i < 60; i++) {
