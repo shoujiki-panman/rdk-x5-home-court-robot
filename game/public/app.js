@@ -844,7 +844,7 @@ async function judge(call) {
     if (robotOnly) {
       await robotVerdict(v, names, drum);
       live.mute?.(false);
-      return reply(call, `裁判長がたった今、判決を読み上げて、罰ゲーム（${v.who}「${v.punishment?.text ?? v.sentence ?? ""}」）も終わった。書記官は判決をくり返さず、罰や仲直りができたかを名前を呼んで楽しく確かめてから「これにて閉廷！」と締める。`);
+      return reply(call, `裁判長がたった今、判決を読み上げて、罰ゲーム（${v.who}「${v.punishment?.text ?? v.sentence ?? ""}」）も終わった。書記官は判決をくり返さず、罰や仲直りができたかを名前を呼んで楽しく確かめる。そのあと弁護人ポン子として「次はこうすると強いよ」を、${duelName(0)}さんには「${duel.tip(0)}」、${duelName(1)}さんには「${duel.tip(1)}」の線で一言ずつ伝えてから「これにて閉廷！」と締める。`);
     }
     // 判決の声は、投票を見せているあいだに作っておく（前は投票が終わってから作っていて待たされた）
     const voiceP = api("/api/voice", { text: v.speech }).catch(() => null);
