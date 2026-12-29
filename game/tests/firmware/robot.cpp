@@ -11,6 +11,6 @@ int main() {
     char line[32];
     if (!fgets(line, sizeof line, stdin)) return 0;
     if (!strncmp(line, "touch", 5)) M5StackChan.touched = true;
-    else printf("armed=%d kind=%c a=%d b=%d x=%d torque=%d\n", armed, show.kind ? show.kind : '-', show.a, show.b, M5StackChan.Motion.x, M5StackChan.Motion.torque);
+    else printf("armed=%d kind=%c a=%d b=%d x=%d y=%d torque=%d\n", armed, show.kind ? show.kind : '-', show.a, show.b, M5StackChan.Motion.x, M5StackChan.Motion.y, M5StackChan.Motion.torque);
   }
 }

@@ -28,3 +28,23 @@ Behaviour, 10 tries each, with adults:
 | The right player speaks → no false call | not measured before the deadline |
 | Both stay silent with background noise → no false call | not measured before the deadline |
 | Wi-Fi is cut → the robot goes limp, time | not measured before the deadline |
+
+
+## Additional 60-second RDK X5 measurement, 29 December
+
+The launcher saved [this raw run](../../evidence/stage3/benchmark-20261229-181931.json), identified in the measurement file as `during a trial`. The launcher's measurement starts on the robot's first armed status; the recording must separately confirm which portions overlapped the actual trial.
+
+| Model | Results | Result rate | Covered | Longest gap | Capture to result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Body | 901 | 15.0/s | 60.0 s | 89 ms | median 455.91 ms, p95 466.7 ms |
+| Face landmarks | 900 | 15.0/s | 59.9 s | 91 ms | median 461.79 ms, p95 474.24 ms |
+
+CPU 14.7%, BPU 8.0%; both streams met the benchmark's continuity criterion. The body node reported median inference 10.0 ms (p95 15.0 ms). The face node reported zeros; this is not evidence of zero inference latency. Capture-to-result uses the timestamps in the ROS messages; it is not verified mouth-to-motion latency. This JSON does not measure tracking accuracy, robot motion or conversation quality.
+
+## Filming trial, 29 December, 19:55 JST arming
+
+[Raw 60-second measurement](../../evidence/stage3/benchmark-20261229-185659.json): both pipelines published 900 results at 15.0/s, covered 59.9 s, longest gaps 87 ms and 89 ms. CPU 13.7%, BPU 8.2%; body median inference 10 ms (p95 15 ms). The face inference field reports zero and must not be presented as measured model inference time. In a separate five-second diagnostics-only sample after the trial, 76 face boxes were available but no 106-point landmarks. Face presence is usable for positioning, whereas landmark-based early hints remain unverified on the hardware.
+
+## Latest arming trial (29 December, 20:49 JST)
+
+[Raw aggregate](../../evidence/stage3/benchmark-20261229-194911.json): 879 body and 878 face results, both 15.0/s and 58.5 seconds covered; CPU 13.8%, BPU 7.7%. Body inference median 10 ms, p95 15 ms. The face timing field was zero and is not a valid inference measurement. The launcher starts this measurement on arming, not on a proven full game; video evidence is separate.

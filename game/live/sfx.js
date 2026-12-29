@@ -152,6 +152,8 @@ export const sfx = {
     for (const a of Object.values(tracks)) {
       a.loop = true;
       a.volume = 0;
+      // Decode the user's existing local tracks before a round boundary.
+      a.preload?.().catch(()=>{});
     }
     let now = "calm", loud = false, on = true, paused = false, timer;
     const enabled = () => on && !paused && !muted;
@@ -163,7 +165,7 @@ export const sfx = {
         a.volume = 0;
       }
     };
-    const target = () => (loud ? 0.32 : 0.08);
+    const target = () => loud ? (now==="hot"?.48:.40) : (now==="hot"?.18:.15);
     const fade = () => {
       clearInterval(timer);
       timer = setInterval(() => {
@@ -203,6 +205,10 @@ export const sfx = {
         if (!on || next === now) return;
         if (tracks[now].pending) tracks[now].pause();
         now = next;
+        if (enabled()) {
+          tracks[now].volume = target();
+          for (const [k, a] of Object.entries(tracks)) if (k !== now) { a.pause(); a.volume=0; }
+        }
         play();
       },
       loud: (yes) => {

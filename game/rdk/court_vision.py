@@ -183,44 +183,55 @@ class Vision:
         self.last = {"body": None, "face": None}
         self.seat = {}
         self.faces = 0
+        self.visible = [False, False]
         self.count = {"body": 0, "face": 0}
 
     def update(self, kind, msg, now=None):
         now = time.monotonic() if now is None else now
         seats = [[], []]
+        face_count = 0
         for target in msg.targets:
             groups = [g for g in target.points if g.type == kind+"_kps"]
-            if len(groups) != 1:
-                continue
-            g = groups[0]
             if kind == "body":
+                if len(groups) != 1:
+                    continue
+                g = groups[0]
                 value = arm_offsets(g)
                 if not value:
                     continue
                 x = (g.point[5].x+g.point[6].x)/2
             else:
                 rects = [r.rect for r in target.rois if r.type == "face"]
-                if len(rects) != 1 or len(g.point) != 106:
+                if len(rects) != 1:
                     continue
                 r = rects[0]
                 if min(r.width, r.height) < 48:
                     continue
                 x = r.x_offset + r.width/2
-                pts = [((p.x-r.x_offset)/r.width, (p.y-r.y_offset)/r.height) for p in g.point]
-                if any(not math.isfinite(a+b) for a,b in pts):
+                if not 0 < x < self.width:
                     continue
-                value = (target.track_id, pts)
+                face_count += 1
+                # A face bounding box is evidence of presence, not of expression.
+                # Some real TROS messages contain the ROI and no 106 landmarks.
+                value = None
+                if len(groups) == 1 and len(groups[0].point) == 106:
+                    pts = [((p.x-r.x_offset)/r.width, (p.y-r.y_offset)/r.height) for p in groups[0].point]
+                    if all(math.isfinite(a+b) for a,b in pts):
+                        value = (target.track_id, pts)
             if not 0 < x < self.width:
                 continue
             side=int(x > self.width/2)
             if abs(x/self.width-.5)<.035:
+                if kind=="face" and kind not in self.seat:
+                    continue  # centred face: count it but do not invent a left/right seat
                 side=self.seat.get(kind,0)
             seats[side ^ int(self.flip)].append(value)
         if sum(map(len,seats))==1:
             self.seat[kind]=int(bool(seats[1])) ^ int(self.flip)
         with self.lock:
             if kind=="face":
-                self.faces=sum(map(len,seats))
+                self.faces=face_count
+                self.visible=[len(s)==1 and face_count<=2 for s in seats]
             self.last[kind] = now
             self.count[kind] += 1
             trackers = self.hands if kind == "body" else self.mouths
@@ -235,7 +246,7 @@ class Vision:
             if tracks[0]==tracks[1]:
                 tracks=[None,None]
             count=self.faces if self.last["face"] is not None and now-self.last["face"]<=.32 else 0
-            return {"faces":count, "tracks":tracks,
+            return {"faces":count, "visible":[bool(count and v) for v in self.visible], "landmarks":sum(seen), "tracks":tracks,
                     "lift":[ok and m.streak>=3 for m,ok in zip(self.mouths,seen)],
                     "frown":[ok and m.frown>=4 for m,ok in zip(self.mouths,seen)],
                     "frame":self.count["face"],"mouths": [m.read(now) for m in self.mouths],

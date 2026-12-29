@@ -7,6 +7,7 @@ const host = "127.0.0.1:8899";
 const base = "https://ouchi-court.panman.workers.dev";
 // COURT_ROOT=../live：公開中のおうち裁判（12/17 配信版）そのものに、スタックちゃんの出口 stack.js を足したもの
 const root = path.join(__dirname, process.env.COURT_ROOT || "../public");
+let localStatus=null;
 const types = {css:"text/css",html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",
   jpg:"image/jpeg",png:"image/png",mp3:"audio/mpeg"};
 
@@ -44,6 +45,21 @@ function serve(req,res) {
   const route = req.url.split("?")[0];
   res.setHeader("Cache-Control","no-store");
   res.setHeader("X-Frame-Options","DENY");
+  if(route==="/local-status"){
+    if(req.method==="GET"){res.setHeader("Content-Type","application/json");return res.end(JSON.stringify(localStatus));}
+    if(req.method!=="POST" || req.headers.origin!=="http://"+host)return fail(403);
+    let body="";
+    req.on("data",chunk=>{body+=chunk;if(body.length>256)req.destroy();});
+    req.on("end",()=>{
+      try{
+        const v=JSON.parse(body);
+        if(![v.intro,v.round,v.turns,...v.totals].every(Number.isSafeInteger) || v.totals.length!==2) return fail(400);
+        localStatus={intro:v.intro,round:v.round,turns:v.turns,totals:v.totals,track:["calm","debate","hot","none"].includes(v.track)?v.track:"none",muted:!!v.muted,heardChars:Number.isSafeInteger(v.heardChars)?v.heardChars:0,tc:Number.isSafeInteger(v.tc)?v.tc:0};
+        res.writeHead(204);res.end();
+      }catch{return fail(400)}
+    });
+    return;
+  }
   const api = req.method==="POST" && /^\/api\/[a-z-]+$/.test(route)
     && req.headers.origin==="http://"+host;
   const asset = req.method==="GET" && /^\/(img|img\/robot|crowd|voice|bgm)\/[\w.-]+\.(png|jpg|mp3)$/.test(route);

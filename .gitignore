@@ -6,3 +6,5 @@ evidence/04-yolo11-camera.jpg
 __pycache__/
 .DS_Store
 game/public/bgm/
+
+game/live/bgm/

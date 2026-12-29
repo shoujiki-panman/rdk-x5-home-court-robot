@@ -1,0 +1,40 @@
+{
+  "label": "during a trial",
+  "date": "2026-12-29 19:26 CST",
+  "seconds": 60,
+  "kernel": "6.1.83",
+  "cpu_percent": 14.5,
+  "bpu_percent": 7.9,
+  "models": {
+    "body": {
+      "messages": 901,
+      "fps": 15.0,
+      "longest_gap_ms": 88,
+      "covered_s": 60.0,
+      "continuous": true,
+      "bpu_infer_ms": {
+        "median": 10.0,
+        "p95": 15.0
+      },
+      "capture_to_result_ms": {
+        "median": 323.17,
+        "p95": 333.34
+      }
+    },
+    "face": {
+      "messages": 900,
+      "fps": 15.0,
+      "longest_gap_ms": 90,
+      "covered_s": 59.9,
+      "continuous": true,
+      "bpu_infer_ms": {
+        "median": 0.0,
+        "p95": 0.0
+      },
+      "capture_to_result_ms": {
+        "median": 328.74,
+        "p95": 340.61
+      }
+    }
+  }
+}

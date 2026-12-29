@@ -12,7 +12,7 @@ flowchart LR
         FACE --> EYES
         EYES --> CUE["/court/judge_cue"]
     end
-    subgraph MAC["Mac, out of sight"]
+    subgraph MAC["Mac, game screen and audio"]
         GAME["Game<br/>turns, clock, score"] <--> VOICE["Mic and speaker"]
     end
     EYES <-->|"states only, over SSH"| GAME
@@ -21,7 +21,7 @@ flowchart LR
     CUE -.->|"later"| CHAIR["Judge's chair (not in this version)"]
 ```
 
-Two BPU models run at the same time for the whole trial, while the CPU matches their results with the sound level from the Mac.
+The two ROS inference pipelines run concurrently on the RDK X5. The filming build uses the game's expected turn and recent face presence to choose a gaze direction. The following detailed speech-interruption logic describes the separate experimental screenless mode unless explicitly noted.
 
 **Camera images never leave the RDK.** The Mac receives only mouth states, raised-hand counters, track numbers and freshness. The microphone audio goes to the voice service that runs the dialogue. A photo is sent only if an adult presses the evidence button on the Mac. It comes from the Mac's camera and goes to the voice service in use: Google Gemini Live by default, or OpenAI GPT-Live when it is selected.
 
@@ -38,7 +38,7 @@ Two BPU models run at the same time for the whole trial, while the CPU matches t
 
 The game sends where to look and what to show, for example `n5-1` (count 5, defendant), `s80-50` (score), `q` (silence) or `r6-1` (penalty wheel stopping at 6).
 
-## Matching sound and vision
+## Matching sound and vision (experimental screenless mode)
 
 A voice alone does not say who spoke. A moving mouth alone may be a smile.
 
@@ -53,7 +53,7 @@ A voice alone does not say who spoke. A moving mouth alone may be a smile.
 
 1. StackChan stands on the table on its own; it needs only power and Wi-Fi. The RDK X5 and the USB camera stand apart from it. Place the camera between the players at face height. As seen by the camera, the plaintiff is on the left and the defendant on the right. Keep the middle of the picture empty.
 2. Set `RDK_CAMERA_WIDTH` to the width of the image (640 for this launch file). The two seats split at half of it. A wrong value puts the border in the wrong place.
-3. Press 「ふたりで対戦」 and check the line at the bottom of the page: it should report two faces.
+3. Confirm the start-screen status. When it says connected but motion OFF, touch the head once. Confirm green before selecting 「ふたりで対戦」. The status line separates the face count from the landmark count; both players should be visible.
 4. Let each player speak in turn. The line should name the right seat. If the seats are swapped, swap the players.
 5. Check that StackChan turns to the plaintiff when the plaintiff is called.
 
@@ -89,7 +89,7 @@ What was verified on the hardware, and what was not:
 | Late-reply fix | Tested against a stand-in robot that answers 0.2 to 0.5 s late |
 | Full trial with the robot turning and showing the face | Played to the end on 29 December |
 
-## Changes after the second hardware run (29 December)
+## Changes after the second hardware run (29 December; experimental screenless mode)
 
 The game ran to the end with the robot, and the run showed what the screenless version had lost compared with the screen version. These were changed, and checked by the automatic tests only:
 
@@ -110,9 +110,9 @@ The game ran to the end with the robot, and the run showed what the screenless v
 - **Limp by default.** The motors have no torque until someone touches the head.
 - **Stop:** touch the head again. Torque is released at once.
 - **Lost link:** without a valid command for 1.2 s, the robot stops and releases its torque. It must be touched to start again.
-- **Limited motion:** only the horizontal axis moves, 16° to each side, at a reduced speed.
+- **Limited motion:** the initial hardware trial used ±16° yaw. The filming revision is configured for ±40° yaw and a fixed 25° upward pitch; manual arming, clearance and physical verification are required.
 - **A picture cannot move the robot.** Display packets neither turn the head nor extend the arming time.
-- **Signed commands:** each start of the robot makes a new code. Unsigned, repeated or late packets are ignored.
+- **Signed commands:** the robot retains its pairing code across restarts and the sender uses fresh authenticated sequences. Unsigned, repeated or late packets are ignored.
 - Keep the area around the neck clear. If anything looks wrong, switch the robot off.
 - Penalties come from a fixed list of harmless actions.
 
@@ -133,3 +133,34 @@ The game ran to the end with the robot, and the run showed what the screenless v
 | The robot shows an address and a code | It is not armed. Start `start.sh`, enter the code, then touch the head |
 | The robot went limp during a trial | The link was lost. The trial continues by voice. Touch the head once 「Wi-Fi接続・頭にタッチ」 is shown |
 | 「接続が切れました」 | Press 「再開する」. The score and the turn are kept |
+
+### Live filming diagnostics (29 December, after the Duet handoff)
+
+The USB camera and both topic streams continued at about 15 Hz. Initially the browser reported zero faces even though the face-landmark topic contained 75 face ROIs in five seconds. Those messages had no landmark points. The official [face-landmarks implementation](https://github.com/D-Robotics/face_landmarks_detection/blob/develop/src/face_landmarks_det_node.cpp) normalizes each ROI by 1.25 and filters expanded dimensions of 255 pixels or more (see `NormalizeRoi` and `roi_size_max_` in its header). The on-device diagnostic classified 46/46 face ROIs as too near. Moving the camera farther away is needed for actual 106-point output; do not present a nonzero face count as proof of landmarks.
+
+The revised observer reports face-box presence separately from available 106-point landmarks and uses a valid face box only for seat gaze. If landmarks are unavailable, no visual early hint is triggered and the normal silence timer remains. On the restarted real RDK, a separate read-only diagnostic using the active observer's Vision class reported one right-seat face in all 61 frames over four seconds, zero landmark faces. This verifies presence/seat detection, not physical motor motion or the face-landmark hint behavior. No raw camera image was saved in this diagnostic.
+
+### Current filming-build start and checks
+
+- The start screen shows pending, connected with motion off, and confirmed motion on. The robot requires a physical head touch to arm; the screen game is started separately. A lost response resets the displayed readiness.
+- The introduction requests the plaintiff's name, then the defendant's name; names do not consume any of the six scored turns. Both lawyers offer optional hints under equivalent conditions. Tanukichi's talking display follows the live clerk audio.
+- Local regression: 28 selected Node tests passed, including name order, scoring, visual presence selection, stale input, protocol display packets, and arming-status display. This is not proof of actual motor or mouth animation.
+- The yellow setup display contains pairing information; exclude it from all demo footage.
+
+### Final filming build (20:18 JST)
+
+Following real-device feedback, the original December 19 three-round game flow and scoring rules were restored from the existing game. The filming build adds only name and topic introductions (unscored), the existing large score visual and a coin sound, progressively more intense BGM at the three round boundaries, Japanese flying-text filtering, and the robot bridge. Each utterance captures the called player before the clerk calls the next one. The original game allows either player to start a round and requires the other player for its second move. The existing judge and penalty presentations are retained, with robot display cues. The original calm music still plays during the introduction. The RDK's recent face observations may guide early hints; hearing and silence remain the fallback. The selected 28 local Node tests passed; actual voice timing and motion require filmed verification.
+
+At 20:12 JST a live, read-only five-second RDK aggregate contained 76 face ROIs, all on the right side and all too large for the landmark crop; zero landmark sets. The head orientation was reversed according to the participant. The camera-to-robot orientation now defaults to reversed (F toggles); when exactly one face is detected, the robot follows that face, regardless of the logical game seat; with two faces it follows the called game seat. Manual arming and timeout are unchanged; the later firmware revision below changes the angle limits.
+
+Music files are excluded from the repository. The filming Mac has the existing game's three locally available BGM files; a contributor needs their own legitimately obtained copies in `game/live/bgm/` or a local configured directory.
+
+### Final presentation and motion update (20:29 JST)
+
+The original three-judge response from the court API is preserved rather than replacing its panel with round scores. The existing server uses Gemini Live for the clerk and the original Gemini, Mistral and Llama judge roles, with documented Gemini fallback and a score-forced final winner; the actual provider of each response is not independently verified. The local game now preloads the three existing music tracks and requests the next track as the score round/heat advances. The actual BGM controller passed an automated three-track switch test; local audio assets are deliberately excluded from Git. A separate, optional recording shortcut uses the synthetic example names Tanaka and Kato to avoid live name transcription errors. The normal start remains available.
+
+A new firmware build succeeds with conservative limits of yaw ±40°, fixed upward pitch 25°, speed 500 on the M5StackChan 1.1.1 scale (SDK range yaw ±128°, pitch 0–90°). This requires manual touch arming and retains stop-on-touch/heartbeat expiry. The new binary was uploaded successfully before 20:31 JST and the Mac/RDK connections restarted. Physical movement of the new range still requires verification. Do not claim the new range in the video until the actual hardware run verifies it.
+
+### Latest filming changes (20:50 JST)
+
+The participant confirmed that the robot turned toward the detected person after the firmware update. A subsequent incomplete game reported round 2, two accepted turns, 0–0 scores and the debate track selected; audible switching was not confirmed. We changed the local music selection to follow only committed rounds, made track switches immediate, raised the quiet volume and prevented short fragments and automatic passes from consuming turns in the optional filming mode. All 29 selected synthetic regression tests passed. These changes have not been validated in a complete live game.

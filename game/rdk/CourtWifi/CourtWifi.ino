@@ -12,6 +12,12 @@ WiFiUDP udp;
 Preferences settings;
 bool armed=false,online=false;
 int target=0;
+// Conservative tabletop limits: M5StackChan-BSP 1.1.1 supports yaw ±128°
+// and pitch 0–90°. Never auto-arm; stop-on-touch and timeout remain unchanged.
+constexpr int COURT_YAW=400;     // 40° on either side
+constexpr int COURT_PITCH=250;   // 25° upward, no automatic pitch tracking
+constexpr int COURT_SPEED=500;   // library scale 0–1000 (default is 500)
+
 uint32_t heartbeat=0,lastPrompt=0;
 uint64_t sequence=0;
 uint8_t key[8];
@@ -113,7 +119,7 @@ void receiveGaze(){
   int side=data[8]=='L'?-1:data[8]=='R'?1:0;
   if(armed && side!=target){
     target=side;
-    M5StackChan.Motion.moveX(-side*160,180);
+    M5StackChan.Motion.moveX(-side*COURT_YAW,COURT_SPEED);
     if(!show.kind)paint(side);
   }
   data[8]=armed?1:0;
@@ -192,7 +198,8 @@ void loop(){
     else if(online && sequence && uint32_t(now-heartbeat)<550){
       armed=true;
       M5StackChan.Motion.setTorqueEnabled(true);
-      M5StackChan.Motion.moveX(0,180);
+      M5StackChan.Motion.moveX(0,COURT_SPEED);
+      M5StackChan.Motion.moveY(COURT_PITCH,COURT_SPEED);
       paint(0);
     }
   }

@@ -9,7 +9,7 @@ export function activate(ctx) {
 // Play the original MP3s on the same user-activated output as the live host.
 // Preserve the original game's volume fades, loops, and resume position.
 export function track(ctx, url) {
-  let buffer, source, gain, playing = false, volume = 1, offset = 0, since = 0, turn = 0;
+  let buffer, loading, source, gain, playing = false, volume = 1, offset = 0, since = 0, turn = 0;
   const release = () => {
     if (!source) return;
     source.onended = null;
@@ -18,8 +18,20 @@ export function track(ctx, url) {
     gain.disconnect();
     gain = source = null;
   };
+  const preload = () => {
+    if(buffer)return Promise.resolve(buffer);
+    if(!loading)loading=(async()=>{
+      const response=await fetch(url);
+      const mime=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      if(!response.ok || (mime!=="audio/mpeg" && mime!=="audio/mp3"))throw Error("音源を読み込めません");
+      buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+      return buffer;
+    })().catch(e=>{loading=null;throw e;});
+    return loading;
+  };
   return {
     loop: false,
+    preload,
     get volume() { return volume; },
     set volume(n) { volume = n; if (gain) gain.gain.value = n; },
     get paused() { return !playing; },
@@ -29,15 +41,8 @@ export function track(ctx, url) {
       playing = true;
       const attempt = ++turn;
       try {
-        if (!buffer) {
-          const response = await fetch(url);
-          if (turn !== attempt) return;
-          const mime = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-          if (!response.ok || (mime !== "audio/mpeg" && mime !== "audio/mp3")) throw Error("音源を読み込めません");
-          const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
-          if (turn !== attempt) return;
-          buffer = decoded;
-        }
+        await preload();
+        if(turn!==attempt)return;
         source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = this.loop;

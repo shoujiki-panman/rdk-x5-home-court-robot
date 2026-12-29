@@ -6,7 +6,7 @@ struct Lcd : M5Canvas {
 struct {
   Lcd lcd;
   bool touched = false;
-  struct { int x = 0; bool torque = false; void stop() {} void setTorqueEnabled(bool on) { torque = on; } void moveX(int to, int) { x = to; } } Motion;
+  struct { int x = 0, y = 0; bool torque = false; void stop() {} void setTorqueEnabled(bool on) { torque = on; } void moveX(int to, int) { x = to; } void moveY(int to,int) { y=to; } } Motion;
   struct { bool* touched; bool wasPressed() { bool was = *touched; *touched = false; return was; } } TouchSensor{&touched};
   void begin() { lcd.setColorDepth(16); lcd.createSprite(320, 240); }
   void update() {}

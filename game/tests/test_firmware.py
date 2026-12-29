@@ -31,6 +31,7 @@ class Firmware(unittest.TestCase):
         self.robot.stdin.write("touch\n")
         self.send("center")
         self.assertEqual(self.state()["armed"], "1")
+        self.assertEqual(self.state()["y"], "250")
 
     def test_nothing_moves_or_shows_until_the_head_is_touched(self):
         self.send("left", "n5-0")
@@ -43,10 +44,10 @@ class Firmware(unittest.TestCase):
             self.send("left", show, .4)
             s = self.state()
             self.assertEqual(s["kind"] + s["a"] + s["b"], want)
-        self.assertEqual(s["x"], "160")
+        self.assertEqual(s["x"], "400")
         self.send("right", None, .9)
         s = self.state()
-        self.assertEqual((s["kind"], s["x"], s["armed"]), ("-", "-160", "1"))
+        self.assertEqual((s["kind"], s["x"], s["armed"]), ("-", "-400", "1"))
 
     def test_a_display_alone_cannot_keep_the_robot_moving(self):
         self.arm()

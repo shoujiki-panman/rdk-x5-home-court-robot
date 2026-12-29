@@ -2,9 +2,10 @@
 //   入力：RDK X5 のカメラ（127.0.0.1:8765 の /eyes）。左右どちらの席の口が動いているか
 //   出力：スタックちゃんの首（話している人を向く）と顔（書記官が話すと口が動く・異議あり・判決の絵・点が入ると笑顔）
 // ゲームの様子は、画面の要素と、app.js が残す出来事の記録（window.__events）から読むだけ。
-import { connectEyes } from "./court-eyes.js";
+import { connectEyes, takePairing } from "./court-eyes.js";
+import { chooseLook, visibleSeat, robotReady } from "./robot-state.js";
 
-const key = new URLSearchParams(location.hash.slice(1)).get("court-eyes");
+const key = takePairing(location, history);
 const seen = [];
 let face = null, faceUntil = 0, show = null, showUntil = 0, hintSeat = -1, hintUntil = 0;
 const put = (s, ms) => { show = s; showUntil = performance.now() + ms; };
@@ -42,14 +43,36 @@ if (key) {
   const css = document.createElement("style");
   css.textContent = `#seat-bailiff{display:none!important} #heroImg[src*="bailiff"]{visibility:hidden}`;
   document.head.appendChild(css);
+  // Keep the start screen readable and avoid hiding readiness once it is armed.
+  const prep = document.createElement("div");
+  prep.id = "robotReady";
+  prep.setAttribute("role", "status");
+  prep.style.cssText = "max-width:100%;font:600 13px/1.4 system-ui;color:#fff;padding:6px 12px;border:1px solid #d4a52c;border-radius:9px;background:#25201a";
+  prep.textContent = "⚪ RDKと通信中";
+  document.getElementById("intro")?.insertBefore(prep, document.getElementById("solo"));
+  const demo=document.createElement("button");
+  demo.id="recordingStart"; demo.type="button"; demo.className="versusBtn display";
+  demo.textContent="撮影用：田中・加藤";
+  demo.style.cssText="font-size:13px;padding:6px 12px;animation:none";
+  demo.onclick=()=>{
+    window.__courtRecordNames=["田中","加藤"];
+    document.getElementById("open")?.click();
+  };
+  document.getElementById("intro")?.appendChild(demo);
+  const openButton=document.getElementById("open");
+  if(openButton) {
+    openButton.addEventListener("click",()=>{window.__courtRecordNames=["田中","加藤"];},{capture:true});
+    const label=openButton.querySelector("span");
+    if(label)label.textContent="🆚 ふたりで対戦（撮影：田中・加藤）";
+  }
 }
 // 首の左右がスタックちゃんの置き方と逆なら、画面で F キーを押すと入れ替わる（覚えておく）
-let flip = localStorage.getItem("stack-flip") === "1";
+let flip = localStorage.getItem("stack-flip-v2") !== "0";
 addEventListener("keydown", (e) => {
   if (e.key !== "f" && e.key !== "F") return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
   flip = !flip;
-  localStorage.setItem("stack-flip", flip ? "1" : "");
+  localStorage.setItem("stack-flip-v2", flip ? "1" : "0");
 });
 
 if (key) {
@@ -58,24 +81,38 @@ if (key) {
     const now = performance.now();
     const talking = !!document.getElementById("hero")?.classList.contains("talk");
     // スタックちゃんの口が動くのは、たぬ吉が話しているときだけ（ポン子やコン太のときは画面の絵が話す）
-    const clerk = talking && /bailiff/.test(document.getElementById("heroImg")?.src ?? "");
+    const clerk = window.__courtClerkAudio===true && talking;
     // 点が入ったら、スタックちゃんが一瞬にっこり
     const pts = Number(document.getElementById("pts")?.textContent ?? 0);
     if (lastPts !== null && pts > lastPts) flash("smile", 600);
     lastPts = pts;
-    // カメラで口が動いている席を向く。書記官が話しているときと、両方動いているときは真ん中
-    if (data?.fresh?.face && !talking) {
-      const moving = [0, 1].filter((i) => ["moving", "open"].includes(data.mouths[i]));
-      if (moving.length === 1) { look = (moving[0] === 0) !== flip ? "left" : "right"; lookUntil = now + 1500; }
+    // The browser only reads local camera cues; the firmware still requires manual safety arming.
+    window.__courtRobotVision = data ? {data, at:now} : null;
+    const state = window.__courtRobotState ?? {};
+    const seat = state.turn ?? -1;
+    // Short detection flicker must not swing the head back and forth. Keep a
+    // previously visible target briefly only while camera frames are still fresh.
+    const proposed=chooseLook(data,seat,talking,now<hintUntil?hintSeat:-1,flip);
+    if (proposed!=="center") { look=proposed; lookUntil=now+300; }
+    else if (!data?.fresh?.face || now>=lookUntil || data.faces>2 ||
+      (seat===0||seat===1) && look!==((seat===0)!==flip?"left":"right")) look="center";
+    const targetSeat = look==="center" ? -1 : ((look==="left")!==flip ? 0 : 1);
+    const led = visibleSeat(data,targetSeat) || (targetSeat===seat && targetSeat>=0 &&
+      data?.fresh?.face && data.faces<=2 && now<lookUntil);
+    const ready = robotReady(data);
+    const robot = ready.label;
+    const prep = document.getElementById("robotReady");
+    if (prep) {
+      const title = ready.label + "｜" + ready.hint;
+      if (prep.textContent !== title) {
+        prep.textContent = title;
+        prep.style.borderColor = ready.ready ? "#4bd68b" : "#d4a52c";
+      }
     }
-    if (talking || now > lookUntil) look = "center";
-    if (now < hintUntil && hintSeat >= 0) look = (hintSeat === 0) !== flip ? "left" : "right";
-    const out = data?.output;
-    const robot = { "wifi-wait": "返事待ち（電源を入れ直すとつながります）", "wifi-ready": "頭をタッチすると首振りON", "wifi-on": "首振りON" }[out] ?? "つなぎ中";
-    const who = !data?.fresh?.face ? "顔を探しています" : look === "left" ? "左の人が話しています" : look === "right" ? "右の人が話しています" : `${data.faces ?? 0}人が見えています`;
-    badge().textContent = `スタックちゃん：${robot}　／　RDK カメラ：${who}${flip ? "（左右入れ替え中）" : ""}　／　首の向きが逆なら F キー`;
-    const msg = { look };
-    if (data?.shows) msg.show = show && now < showUntil ? show : clerk ? "t" : "i";
+    const who = !data?.fresh?.face ? "顔を探しています" : look === "left" ? "左の人を注視" : look === "right" ? "右の人を注視" : `${data.faces ?? 0}人が見えています`;
+    badge().textContent = `スタックちゃん：${robot}　／　RDK カメラ：${data?.faces ?? 0}人検出・特徴点${data?.landmarks ?? 0}人 ／ ${who}${flip ? "（左右入れ替え中）" : ""}`;
+    const msg = { look, ...(led ? {led:true} : {}) };
+    if (data?.shows) msg.show = state.show && now < state.until && /^[srnw]/.test(state.show) ? state.show : clerk ? "t" : state.show && now < state.until ? state.show : show && now < showUntil ? show : "i";
     if (data?.expressions && face && now < faceUntil) msg.face = face;
     return msg;
   });
