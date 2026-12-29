@@ -466,7 +466,10 @@ let thinkFrames = 0;
 const robotFace = new RobotFace();
 const robotTalking = () => localTalk || !!speaker?.busy;
 // 12/29 実機で途中から外国語を話した
-const JAPANESE_ONLY = "言葉: 話すのは日本語だけ。英語やほかの言語は、あいさつや一言でも使わない。聞き取れなかったときも日本語で聞き返す。";
+const JAPANESE_ONLY = "言葉: 話すのは日本語だけ。英語やほかの言語は、あいさつや一言でも使わない。聞き取れなかったときも日本語で聞き返す。読み方: 原告＝げんこく、被告＝ひこく、裁判長＝さいばんちょう、書記官＝しょきかん、判決＝はんけつ、開廷＝かいてい、閉廷＝へいてい、静粛＝せいしゅく、弁護人＝べんごにん、論破＝ろんぱ、罰ゲーム＝ばつゲーム。";
+// 読み上げ（Mac の声・判決の声）は、読み間違えやすい語をひらがなにしてから渡す（12/29「原告さんの読み方が違う」）
+const READ = [["原告", "げんこく"], ["被告", "ひこく"], ["裁判長", "さいばんちょう"], ["書記官", "しょきかん"], ["判決", "はんけつ"], ["開廷", "かいてい"], ["閉廷", "へいてい"], ["静粛", "せいしゅく"], ["弁護人", "べんごにん"], ["論破", "ろんぱ"], ["罰ゲーム", "ばつゲーム"], ["勝訴", "しょうそ"], ["敗訴", "はいそ"]];
+const spoken = (text) => READ.reduce((t, [a, b]) => t.split(a).join(b), String(text ?? ""));
 const robotShow = (show, hold) => robotOnly && robotFace.put(show, performance.now(), hold);
 function openRobot() {
   robotOnly = !!duel && robotPick;
@@ -494,14 +497,14 @@ function sayLocal(text) {
   if (!synth) return Promise.resolve();
   localTalk = true;
   return new Promise((done) => {
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(spoken(text));
     u.lang = "ja-JP";
     u.onend = u.onerror = done;
     setTimeout(done, 2000 + text.length * 250); // 終わりの知らせが来ないこともある
     synth.speak(u);
   }).finally(() => (localTalk = false));
 }
-const judgeVoice = (text) => api("/api/voice", { text }).catch(() => null);
+const judgeVoice = (text) => api("/api/voice", { text: spoken(text) }).catch(() => null);
 async function sayAs(voiceP, text, wait = 8000) {
   const voice = await Promise.race([voiceP, new Promise((r) => setTimeout(() => r(null), wait))]);
   if (!voice?.audio) return sayLocal(text);
@@ -873,7 +876,7 @@ async function judge(call) {
       return reply(call, `裁判長がたった今、判決を読み上げて、罰ゲーム（${v.who}「${v.punishment?.text ?? v.sentence ?? ""}」）も終わった。書記官は判決をくり返さず、罰や仲直りができたかを名前を呼んで楽しく確かめる。そのあと弁護人ポン子として「次はこうすると強いよ」を、${duelName(0)}さんには「${duel.tip(0)}」、${duelName(1)}さんには「${duel.tip(1)}」の線で一言ずつ伝えてから「これにて閉廷！」と締める。`);
     }
     // 判決の声は、投票を見せているあいだに作っておく（前は投票が終わってから作っていて待たされた）
-    const voiceP = api("/api/voice", { text: v.speech }).catch(() => null);
+    const voiceP = api("/api/voice", { text: spoken(v.speech) }).catch(() => null);
     await voteTime(v.panel ?? []);
     // 声が間に合わなければ待たずに文字で進む（テンポ優先）
     const voice = await Promise.race([voiceP, new Promise((r) => setTimeout(() => r(null), 3000))]);
