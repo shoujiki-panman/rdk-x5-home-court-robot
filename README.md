@@ -26,6 +26,7 @@ Stage 3 filming build, 29 December 2026. Final demo and showcase links are pendi
 ## The game on the Mac (29 December)
 
 The current filming version keeps the existing on-screen three-round おうち裁判 in `game/live/`, with the character Tanukichi on StackChan. RDK X5 supplies local body and face-landmark observations to the game; it does not decide who wins. The Mac runs the original dialogue and audio, and the screen is still used for the game and lawyers.
+Each meaningful, non-repeated statement now scores at least 5 points; lawyer hints are limited to once per player per match, and only the round winner receives a recorded lawyer reaction. In the filming mode, the BGM follows committed round boundaries.
 
 Local changes after the filming session began (synthetic tests; the participant observed head movement, but complete live verification remains pending):
 
@@ -89,6 +90,7 @@ RDK_CAMERA_WIDTH=640 RDK_HOST=user@board RDK_ALIAS=known-host-name bash rdk/star
 python3 -m unittest tests/test_benchmark.py
 cd game
 node --test tests/*.test.mjs
+node --test live-tests/*.test.mjs   # the game in game/live, with the lawyer hints
 python3 -m unittest tests/test_*.py
 ROBOT=1 NODE_PATH=<playwright node_modules> node tests/gpt-live-e2e.cjs
 M5GFX=<M5GFX/src> bash tests/firmware/run.sh /tmp/faces
